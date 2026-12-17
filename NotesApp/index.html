@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notes</title>
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://phone-preview--notesapp-cld.netlify.app https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#fafafa;--panel:#fff;--ink:#223247;--head:#000;--muted:#64748b;--soft:#707070;--line:#dce3eb;--rule:#d8dce0;--hover:#f5f5f5;--sel:#f2f2f2;--selline:#d0d0d0;--block:#f6f8f9;--input:#fff;--btn:#fff;--btnline:#dce3eb;--on:#f0f0f0;--mark:#fcf3d2;--accent:#2b7ab5;--thumb:#e0e0e0}
+.dark{--bg:#181a1c;--panel:#222427;--ink:#e9ebee;--head:#f4f5f6;--muted:#a3a8ae;--soft:#a3a8ae;--line:#222427;--rule:#3a3d41;--hover:#212529;--sel:#2a3036;--selline:#4a5159;--block:#2a3036;--input:#2e3034;--btn:#242628;--btnline:#242628;--on:#2f363d;--mark:#5a5026;--accent:#6ea4d2;--thumb:#44474b;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+#app{height:100%;display:grid;grid-template-rows:auto 1fr;gap:26px;padding:30px 38px 28px;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--btn);border:1px solid var(--btnline);border-radius:2px;white-space:nowrap}
+button:hover{background:var(--hover)}
+button.on{background:var(--on);border-color:var(--selline);font-weight:600}
+:focus{outline:none}
+button:focus-visible,select:focus-visible{border-color:var(--accent)}
+[hidden]{display:none!important}
+
+header,main{display:grid;grid-template-columns:180px 20px var(--rw,500px) 9px minmax(395px,1fr);min-height:0}
+header{align-items:center}
+h1{font-size:30px;line-height:1.2;font-weight:600;margin:0;color:var(--head)}
+#opts{grid-column:3;display:flex;gap:8px;justify-content:flex-end}
+select{width:118px;height:34px;padding:0 6px;font-size:12px;background:var(--btn);border:1px solid var(--btnline);border-radius:2px;cursor:pointer}
+#top{grid-column:5;display:flex;gap:6px;justify-content:flex-end;align-items:center}
+#top button{height:28px;padding:0 13px;font-size:13px}
+#stamp{font-size:11px;color:var(--muted);margin-right:8px;white-space:nowrap}
+#top #new{background:var(--on);margin-left:8px;padding:0 20px}
+
+::-webkit-scrollbar{width:12px}::-webkit-scrollbar-thumb{border:5px solid transparent;background:var(--thumb);background-clip:padding-box;min-height:40px}
+nav{overflow:auto;scrollbar-width:none}
+nav h2{font-size:10px;font-weight:600;color:var(--muted);margin:8px 0 10px 10px;letter-spacing:.02em}
+nav h2+div{margin-bottom:18px}
+.nav{display:flex;justify-content:space-between;align-items:center;height:35px;margin-bottom:5px;padding:0 10px 0 12px;border-left:2px solid transparent;cursor:pointer;color:var(--head)}
+.nav span{font-size:11px;color:var(--muted)}
+.nav:hover{background:var(--hover)}
+.nav.sel{background:var(--sel);border-color:var(--selline)}
+
+#mid{grid-column:3;display:grid;grid-template-rows:auto 1fr;gap:12px;min-height:0}
+#box{display:flex;align-items:center;background:var(--input);border:1px solid var(--line);border-radius:2px;height:48px;padding:3px}
+#q{flex:1;min-width:0;border:0;background:none;font-size:15px;padding:0 11px}
+#q::placeholder{color:var(--muted)}
+#pos{font-size:11px;color:var(--muted);margin:0 4px 0 8px;white-space:nowrap}
+#clear{border:0;background:none;height:100%;padding:0 10px}
+#list,#read{overflow:auto;overflow-anchor:none;min-height:0}
+#list{padding-right:6px}
+.row{padding:15px;margin-bottom:5px;border-left:2px solid transparent;cursor:pointer;position:relative}
+.row:hover{background:var(--hover)}
+.row.sel{background:var(--sel);border-color:var(--selline)}
+.row.star{padding-right:40px}
+.row.star::after{content:"★";position:absolute;right:15px;top:13px;color:var(--soft);font-size:15px}
+.t{font-size:16px;font-weight:600;line-height:21px;color:var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p{line-height:21px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.t+.p{margin-top:7px}
+.p.lead{-webkit-line-clamp:3}
+.p b{font-weight:600}
+.m{font-size:11px;color:var(--soft);margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m i{font-style:normal;color:var(--accent)}
+mark{background:var(--mark);color:inherit}
+#none{padding:40px 15px}
+#none b{font-size:19px;font-weight:600;display:block;margin-bottom:18px}
+#none button{padding:8px 13px}
+#split{grid-column:4;cursor:col-resize}
+
+#note{grid-column:5;background:var(--panel);border:1px solid var(--line);border-radius:4px;display:grid;grid-template-rows:auto 1fr;min-height:0;min-width:0}
+#tools{display:flex;gap:4px;justify-content:flex-end;padding:24px 24px 12px}
+#tools button{font-size:11px;padding:5px 8px}
+#tools .gap{width:8px}
+#read{margin:0 6px 23px 24px;padding-right:12px;position:relative}
+.block{border-top:1px solid var(--rule);padding:36px 18px 34px;position:relative}
+.text,.block{font-size:calc(17px*var(--z,1));line-height:1.65}
+.block:last-child{border-bottom:1px solid var(--rule)}
+.block.sel{background:var(--block)}
+.st{border:0;background:none;padding:0;font-size:15px;line-height:16px;color:var(--soft)}.st:hover{background:none;color:var(--accent)}
+.strip i,.chips i{font-style:normal;color:var(--accent)}
+.strip{position:absolute;right:12px;top:8px;display:none;gap:12px;font-size:11px;line-height:16px;color:#969696}
+.block.sel .strip{display:flex}
+.body em,#pad em{font-style:italic}
+.body{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+.li{display:flex;padding-left:24px}
+.li>span:first-child{flex:0 0 24px}.li>span:last-child{min-width:0}
+.body a{color:var(--accent);text-decoration:none}
+.body a:hover{text-decoration:underline}
+#read.one .block{border:0;padding:0 6px 24px;background:none}
+#read.one .strip{display:none}
+.one .cat{font-size:11px;font-weight:600;color:var(--soft);text-transform:uppercase}
+.one h3{font-size:27px;line-height:1.3;font-weight:600;color:var(--head);margin:14px 0 14px;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:24px}
+.chips button{font-size:11px;padding:3px 8px;background:var(--hover);border-color:transparent}
+.chips button:hover{background:var(--on)}
+.chips .d{font-size:11px;line-height:24px;color:#969696;margin-left:auto;display:flex;gap:12px}.chips .d button{padding:0;font-size:15px;background:none}
+#read.two{display:grid;grid-template-columns:1fr 1fr;gap:0;overflow:hidden;padding:0}
+.col{overflow:auto;padding:0 20px 0 6px;min-width:0}
+.col+.col{border-left:1px solid var(--rule);padding-left:22px}
+.col h3{font-size:20px;margin:6px 0 14px}
+.col .d{font-size:11px;color:#969696}
+#read.write{overflow:hidden;display:grid;grid-template-rows:auto 1fr;gap:14px;padding-right:0}
+#meta{display:grid;grid-template-columns:150px 1fr;gap:12px;padding-right:18px}
+#meta select{width:auto}
+#ekw{min-width:0;height:34px;padding:0 10px;background:var(--input);border:1px solid var(--btnline);border-radius:2px}
+#ekw:focus{border-color:var(--accent)}
+#ekw::placeholder{color:var(--muted);opacity:.7}
+#pad{overflow:auto;min-height:0;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;padding:4px 18px 40px 6px;border-top:1px solid var(--rule)}
+#pad ul,#pad ol{margin:0;padding-left:48px}
+#pad.blank::before{content:attr(data-empty);color:var(--muted);opacity:.7;float:left;height:0;pointer-events:none}
+#tools .why{font-size:11px;color:var(--muted);align-self:center}
+
+#cover{position:fixed;inset:0;background:#0005;display:grid;place-items:center;z-index:5}
+#keys{background:var(--bg);padding:28px 34px 30px;border-radius:4px}
+#keys b{display:block;font-size:24px;font-weight:600;margin-bottom:16px;color:var(--head)}
+#keys dl{display:grid;grid-template-columns:auto auto;gap:7px 28px;margin:0}
+#keys dt{color:var(--muted)}#keys dd{margin:0}
+#lock{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;z-index:9}
+#lock form{width:300px;margin-top:-12vh}
+#lock h1{margin-bottom:20px}
+#lock input[type=password]{width:100%;height:42px;padding:0 12px;background:var(--input);border:1px solid var(--btnline);border-radius:2px;font-size:15px}
+#lock input[type=password]:focus{border-color:var(--accent)}
+#lock label{display:flex;gap:8px;align-items:center;margin:14px 0 18px;cursor:pointer}
+#lock input[type=checkbox]{accent-color:var(--accent);margin:0}
+#lockmsg{min-height:20px;margin-top:12px;color:var(--muted)}
+#ask{background:var(--bg);padding:24px 28px;border-radius:4px}#ask b{display:block;font-size:16px;font-weight:600;margin-bottom:18px;color:var(--head)}#ask button{padding:7px 14px;margin-right:6px}
+#lock button{width:100%;height:38px;background:var(--on)}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <h1>Notes</h1>
+  <div id="opts">
+    <select id="scope" aria-label="Search in"><option>Everywhere<option>Title<option>Note</select>
+    <select id="mode" aria-label="Match"><option>All words<option>Exact phrase<option>Any word</select>
+    <select id="sort" aria-label="Sort"><option>Newest<option>Edited<option>A-Z<option>Master order</select>
+  </div>
+  <div id="top"><span id="stamp"></span><button id="keysBtn" title="F9">Shortcuts</button><button id="theme">Dark mode</button><button id="lockBtn">Lock</button><button id="new" title="Alt+N">+&nbsp; New note</button></div>
+</header>
+<main>
+  <nav id="nav"></nav>
+  <section id="mid">
+    <div id="box"><input id="q" placeholder="Search your notes…" spellcheck="false" autocomplete="off"><span id="pos"></span><button id="clear" title="Esc" aria-label="Clear search">×</button></div>
+    <div id="list"></div>
+  </section>
+  <div id="split"></div>
+  <section id="note"><div id="tools"></div><div id="read"></div></section>
+</main>
+</div>
+<div id="cover" hidden><div id="keys"><b>Shortcuts</b><dl>
+  <dt>Up / Down · E / D</dt><dd>Previous / next note</dd>
+  <dt>Left / Right · S / F</dt><dd>Move between panels</dd>
+  <dt>/</dt><dd>Search</dd>
+  <dt>Escape</dt><dd>Leave editing, side by side or search</dd>
+  <dt>Ctrl + click</dt><dd>Two notes side by side</dd>
+  <dt>V</dt><dd>Note Viewer / single note</dd>
+  <dt>Enter · double-click</dt><dd>Edit the note</dd>
+  <dt>R</dt><dd>Toggle favourite</dd>
+  <dt>Alt + N</dt><dd>New note</dd>
+  <dt>Ctrl + S</dt><dd>Save</dd>
+  <dt>Ctrl + B / I / L / O</dt><dd>Bold / italic / bullets / numbers</dd>
+  <dt>Mouse Back / Forward</dt><dd>Note history</dd>
+  <dt>F9</dt><dd>Show / hide this panel</dd>
+</dl></div><div id="ask" hidden><b>Save your changes?</b><button data-v="save" class="on">Save</button><button data-v="discard">Discard</button><button data-v="keep">Keep editing</button></div></div>
+<div id="lock" hidden><form><h1>Notes</h1><input type="password" id="pass" placeholder="Passphrase" autocomplete="off"><label><input type="checkbox" id="keep">Remember this computer</label><button>Unlock</button><div id="lockmsg" role="status"></div></form></div>
+<script src="app.js"></script>
+</body>
+</html>
