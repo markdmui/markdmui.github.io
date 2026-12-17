@@ -29,9 +29,11 @@ header{align-items:center}
 h1{font-size:30px;line-height:1.2;font-weight:600;margin:0;color:var(--head)}
 #opts{grid-column:3;display:flex;gap:8px;justify-content:flex-end}
 select{width:118px;height:34px;padding:0 6px;font-size:12px;background:var(--btn);border:1px solid var(--btnline);border-radius:2px;cursor:pointer}
-#top{grid-column:5;display:flex;gap:6px;justify-content:flex-end;align-items:center}
+/* No room beside the buttons: #stamp drops into the gap below them, never over the sort box. */
+#top{grid-column:5;display:flex;flex-flow:row-reverse wrap;align-items:center;align-content:flex-start;gap:4px 6px;height:28px}
+#btns{display:flex;gap:6px;margin-left:8px}
 #top button{height:28px;padding:0 13px;font-size:13px}
-#stamp{font-size:11px;color:var(--muted);margin-right:8px;white-space:nowrap}
+#stamp{order:1;font-size:11px;color:var(--muted);white-space:nowrap}
 #top #new{background:var(--on);margin-left:8px;padding:0 20px}
 
 ::-webkit-scrollbar{width:12px}::-webkit-scrollbar-thumb{border:5px solid transparent;background:var(--thumb);background-clip:padding-box;min-height:40px}
@@ -138,7 +140,7 @@ mark{background:var(--mark);color:inherit}
     <select id="mode" aria-label="Match"><option>All words<option>Exact phrase<option>Any word</select>
     <select id="sort" aria-label="Sort"><option>Newest<option>Edited<option>A-Z<option>Master order</select>
   </div>
-  <div id="top"><span id="stamp"></span><button id="keysBtn" title="F9">Shortcuts</button><button id="theme">Dark mode</button><button id="lockBtn">Lock</button><button id="new" title="Alt+N">+&nbsp; New note</button></div>
+  <div id="top"><span id="stamp"></span><div id="btns"><button id="keysBtn" title="F9">Shortcuts</button><button id="theme">Dark mode</button><button id="lockBtn">Lock</button><button id="new" title="Alt+N">+&nbsp; New note</button></div></div>
 </header>
 <main>
   <nav id="nav"></nav>
