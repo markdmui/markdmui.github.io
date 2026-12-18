@@ -1,5 +1,5 @@
 // Keeps the app's own files so it opens offline. Notes are never cached here.
-const CACHE = 'notes-browser-v1', FILES = ['./', 'app.js', 'icon-192.png', 'manifest.webmanifest'];
+const CACHE = 'notes-browser-v2', FILES = ['./', 'app.js', 'note-field-3.html', 'note-field-graph.js', 'icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('notes-browser-') && n !== CACHE).map(n => caches.delete(n)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {

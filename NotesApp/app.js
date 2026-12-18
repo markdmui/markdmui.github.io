@@ -133,7 +133,67 @@ function build() {
 }
 function setFile(data) {
   raw = data.notes.map(n => ({ kw: [], mod: 0, ...n })); MAILBOX = data.mailbox ?? null; stamp = data.at;
+  if (fieldView.open) renderNoteField();
 }
+
+const fieldView = $('#fieldView'), fieldFrame = $('#fieldFrame'), fieldMessage = $('#fieldMessage');
+let fieldWorker = null, fieldData = null, fieldRevision = '';
+const fieldLink = new URL(location.href);
+function setFieldLink(open) {
+  if (open) fieldLink.searchParams.set('view', 'note-field');
+  else fieldLink.searchParams.delete('view');
+  history.replaceState(history.state, '', fieldLink);
+}
+
+function renderNoteField() {
+  const revision = String(stamp);
+  if (fieldRevision === revision && (fieldWorker || fieldFrame.hasAttribute('src'))) return;
+  fieldWorker?.terminate();
+  fieldRevision = revision;
+  fieldMessage.textContent = 'Building map…';
+  const worker = new Worker('note-field-graph.js');
+  fieldWorker = worker;
+  worker.onmessage = event => {
+    if (fieldWorker !== worker) return;
+    worker.terminate();
+    fieldWorker = null;
+    fieldData = event.data;
+    fieldMessage.textContent = stamp ? 'Notes updated ' + new Date(stamp).toLocaleString() : '';
+    fieldFrame.hidden = false;
+    fieldFrame.src = 'note-field-3.html?embedded=1&v=' + encodeURIComponent(revision);
+  };
+  worker.onerror = () => {
+    if (fieldWorker !== worker) return;
+    worker.terminate();
+    fieldWorker = null;
+    fieldRevision = '';
+    fieldMessage.textContent = 'The map could not be built. Open Note Field again to retry.';
+  };
+  worker.postMessage({ notes: raw, cats: CATS });
+}
+fieldFrame.addEventListener('load', () => {
+  if (!fieldView.open || !fieldData || !fieldFrame.hasAttribute('src')) return;
+  fieldFrame.contentWindow.postMessage({ type: 'notes-field', data: fieldData }, location.origin);
+});
+
+async function openNoteField() {
+  if (!started || fieldView.open || editing && !await leaveEdit()) return;
+  fieldView.showModal();
+  setFieldLink(true);
+  renderNoteField();
+}
+$('#fieldBtn').onclick = openNoteField;
+$('#closeField').onclick = () => fieldView.close();
+fieldView.addEventListener('close', () => {
+  fieldWorker?.terminate();
+  fieldWorker = null;
+  fieldFrame.removeAttribute('src');
+  fieldFrame.hidden = true;
+  fieldData = null;
+  fieldRevision = '';
+  setFieldLink(false);
+  $('#fieldBtn').focus();
+});
 
 /* ---------- MAILBOX ---------- */
 // box: changes on their way. sent = in the mailbox, gone = collected by the desktop but not in the published file yet.
@@ -556,6 +616,7 @@ async function start(data) {
   refresh(); reveal();
   const draft = remember && load('draft', null);
   if (draft && (!draft.key || byKey.has(draft.key))) startEdit(draft.key ? byKey.get(draft.key) : null, draft);
+  if (fieldLink.searchParams.get('view') === 'note-field' && !editing) await openNoteField();
   last = Date.now(); await send(); if (await checkMailbox()) redraw(); else status();
 }
 // New notes never disturb an open editor: the screen is redrawn when editing ends.
