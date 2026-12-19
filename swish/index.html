@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#191632">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Swish | Rooftop Basketball</title>
+<title>Basketball</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{color-scheme:dark;--accent:#ff8046;--edge:clamp(21px,6.2vmin,78px)}
@@ -14,7 +14,8 @@ canvas{display:block;cursor:grab;touch-action:none}
 canvas:active{cursor:grabbing}
 #shade{position:absolute;inset:0;background:linear-gradient(180deg,#07071f80,transparent 24%,transparent 69%,#05071c90 100%),radial-gradient(ellipse at 50% 46%,transparent 43%,#070a2030 95%);pointer-events:none}
 header{position:absolute;top:max(4.5vh,env(safe-area-inset-top));left:max(var(--edge),env(safe-area-inset-left));right:max(var(--edge),env(safe-area-inset-right));display:flex;align-items:center;justify-content:space-between;pointer-events:none}
-.logo{width:clamp(116px,17vmin,182px);filter:drop-shadow(0 2px 4px #100b2020)}
+.logo{display:flex;align-items:center;gap:5px;white-space:nowrap;font:italic 900 clamp(13px,2.2vmin,24px)/1 Arial,sans-serif;letter-spacing:-.035em;text-transform:uppercase;filter:drop-shadow(0 2px 4px #100b2020)}
+.logo svg{width:1.68em;height:1.68em;flex:none}
 nav{display:flex;gap:10px;pointer-events:auto}
 button{color:white;font:inherit;cursor:pointer;border:none}
 .icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#11122f63;border:1px solid #ffffff50;transition:background .2s}
@@ -57,7 +58,7 @@ dialog button{padding:13px;display:block;font-weight:bold;width:100%;border-radi
 @media(max-aspect-ratio: 4/5){
 header{top:max(3vh,env(safe-area-inset-top))}
 #stats{top:max(6.8vh,47px);gap:5vw}
-.logo{width:111px}
+
 nav{gap:8px}
 .icon{width:41px;height:41px}
 strong{font-size:26px}
@@ -67,7 +68,7 @@ strong{font-size:26px}
 }
 @media(max-height:540px){
 header{top:max(10px,env(safe-area-inset-top))}
-.logo{width:92px}#stats{gap:9px}#stats>div{min-width:44px}
+#stats{gap:9px}#stats>div{min-width:44px}
 small{font-size:9px}strong{font-size:20px}
 footer{bottom:3vh}.icon{width:38px;height:38px}
 }
@@ -83,17 +84,10 @@ dialog button{display:inline-block;width:48%;padding:11px}#reset{margin:0}
 <canvas id="court" aria-label="Rooftop basketball. Swipe up to aim and set power, then down for backspin. Release to shoot."></canvas>
 <div id="shade"></div>
 <header>
-<svg class="logo" viewBox="0 0 198 45" role="img" aria-label="Swish">
-<g fill="#ff8046" transform="translate(27 22) rotate(-28)">
+<div class="logo"><svg viewBox="0 0 44 44" aria-hidden="true">
+<g fill="#ff8046" transform="translate(22 22) rotate(-28)">
 <circle r="19"/><path d="M-19 0H19M0-19V19M-13-14Q1 0-13 14M13-14Q-1 0 13 14" fill="none" stroke="#211c37" stroke-width="2.3"/>
-</g>
-<g fill="#fff" transform="translate(60 6) skewX(-13)">
-<path d="M25 10H16V7H9V13H20L25 17V29L20 33H5L0 29V23H9V26H16V20H5L0 16V4L5 0H20L25 4Z"/>
-<path d="M27 0H36L37 20L43 0H51L52 20L58 0H67L55 33H45L44 16L38 33H28Z"/>
-<path d="M69 0H78V33H69Z"/>
-<path transform="translate(81)" d="M25 10H16V7H9V13H20L25 17V29L20 33H5L0 29V23H9V26H16V20H5L0 16V4L5 0H20L25 4Z"/>
-<path d="M109 0H118V13H125V0H134V33H125V20H118V33H109Z"/>
-</g></svg>
+</g></svg><span>Basketball</span></div>
 <section id="stats" aria-label="Score">
 <div><small>Shots</small><strong><span id="made">0</span><em>/</em><span id="attempts">0</span></strong></div><i></i>
 <div><small>Streak</small><strong><svg class="flame" viewBox="0 0 22 26"><path d="M9 0C18 5 12 9 17 11Q19 9 19 7C25 15 21 25 13 26Q17 22 11 16Q11 19 8 21Q6 23 9 26C-1 25 -2 14 4 9Q3 13 6 14C5 9 12 7 9 0"/></svg><span id="streak">0</span></strong></div><i></i>
