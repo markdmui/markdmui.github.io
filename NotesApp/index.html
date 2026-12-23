@@ -130,10 +130,9 @@ mark{background:var(--mark);color:inherit}
 #ask{background:var(--bg);padding:24px 28px;border-radius:4px}#ask b{display:block;font-size:16px;font-weight:600;margin-bottom:18px;color:var(--head)}#ask button{padding:7px 14px;margin-right:6px}
 #lock button{width:100%;height:38px;background:var(--on)}
 #fieldView{width:100%;height:100%;max-width:none;max-height:none;padding:0;margin:0;border:0;background:var(--bg);color:var(--ink)}
-#fieldView[open]{display:grid;grid-template-rows:44px minmax(0,1fr)}
-#fieldView .field-bar{display:flex;align-items:center;gap:12px;padding-inline:12px;border-bottom:1px solid var(--line)}
+#fieldLoading{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#fieldFrame:not([hidden]) + #fieldLoading{display:none}
 #fieldMessage{font-size:12px}
-#fieldFrame[hidden]{display:none}
 #fieldFrame{display:block;border:0;width:100%;height:100%}
 </style>
 </head>
@@ -174,8 +173,8 @@ mark{background:var(--mark);color:inherit}
   <dt>F9</dt><dd>Show / hide this panel</dd>
 </dl></div><div id="ask" hidden><b>Save your changes?</b><button data-v="save" class="on">Save</button><button data-v="discard">Discard</button><button data-v="keep">Keep editing</button></div></div>
 <dialog id="fieldView" aria-label="Note Field">
-  <div class="field-bar"><button id="closeField" autofocus>Back to Notes</button><span id="fieldMessage" role="status"></span></div>
   <iframe id="fieldFrame" title="Note Field map" hidden></iframe>
+  <div id="fieldLoading"><span id="fieldMessage" role="status"></span><button id="closeField" autofocus>Back to Notes</button></div>
 </dialog>
 <div id="lock" hidden><form><h1>Notes</h1><input type="password" id="pass" placeholder="Passphrase" autocomplete="off"><label><input type="checkbox" id="keep">Remember this computer</label><button>Unlock</button><div id="lockmsg" role="status"></div></form></div>
 <script src="app.js"></script>

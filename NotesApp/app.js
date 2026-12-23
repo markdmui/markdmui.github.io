@@ -158,15 +158,14 @@ function renderNoteField() {
     worker.terminate();
     fieldWorker = null;
     fieldData = event.data;
-    fieldMessage.textContent = stamp ? 'Notes updated ' + new Date(stamp).toLocaleString() : '';
-    fieldFrame.hidden = false;
-    fieldFrame.src = 'note-field-3.html?embedded=1&v=' + encodeURIComponent(stamp);
+    fieldFrame.src = 'note-field-3.html?embedded=1&header=2&v=' + encodeURIComponent(stamp);
   };
   worker.onerror = () => {
     if (fieldWorker !== worker) return;
     worker.terminate();
     fieldWorker = null;
     fieldRevision = '';
+    fieldFrame.hidden = true;
     fieldMessage.textContent = 'The map could not be built. Open Note Field again to retry.';
   };
   // Use the same saved notes and pending changes as the list. Keep mailbox data out of the worker.
@@ -175,6 +174,26 @@ function renderNoteField() {
 }
 fieldFrame.addEventListener('load', () => {
   if (!fieldView.open || !fieldData || !fieldFrame.hasAttribute('src')) return;
+  const actions = fieldFrame.contentDocument?.querySelector('.topactions');
+  if (!actions) {
+    fieldFrame.hidden = true;
+    fieldMessage.textContent = 'The map could not be loaded. Open Note Field again to retry.';
+    return;
+  }
+  const back = fieldFrame.contentDocument.createElement('a');
+  const notesUrl = new URL(fieldLink);
+  notesUrl.searchParams.delete('view');
+  back.href = notesUrl.href;
+  back.target = '_top';
+  back.textContent = 'Back to Notes';
+  if (stamp) back.title = 'Notes updated ' + new Date(stamp).toLocaleString();
+  back.onclick = e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    fieldView.close();
+  };
+  actions.prepend(back);
+  fieldFrame.hidden = false;
   fieldFrame.contentWindow.postMessage({ type: 'notes-field', data: fieldData }, location.origin);
 });
 
