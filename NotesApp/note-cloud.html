@@ -1,0 +1,1181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Note Cloud 4</title>
+<style>
+:root{
+  --ink:#d8ecff; --muted:#5b7ea6; --faint:#2c4b74; --cyan:#5fd8ff; --amber:#ffbf5e; --line:rgba(70,140,230,.14);
+  --mono:"Cascadia Mono",Consolas,monospace; --sans:"Segoe UI",system-ui,sans-serif;
+}
+html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);font:13px/1.45 var(--sans);
+  background:radial-gradient(ellipse at 52% 46%,#06103d 0%,#030826 48%,#01020f 100%)}
+canvas{position:fixed;inset:0;display:block}
+.panel{position:fixed;top:0;bottom:0;z-index:2;box-sizing:border-box;padding:22px 18px;overflow-y:auto;scrollbar-width:none;
+  background:rgba(2,6,28,.72);backdrop-filter:blur(8px)}
+.panel::-webkit-scrollbar,#right section::-webkit-scrollbar{display:none}
+#left{left:0;width:280px;border-right:1px solid rgba(70,140,230,.10)}
+#right{right:0;width:400px;padding:0;overflow:hidden;display:flex;flex-direction:column;border-left:1px solid rgba(70,140,230,.10)}
+#right section{width:400px;box-sizing:border-box;padding:22px;overflow-y:auto;scrollbar-width:none}
+#insp{flex:0 0 60%}
+#relBox{flex:1 1 auto;min-height:0;border-top:1px solid var(--line)}
+h2{font:600 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.group{margin-bottom:26px}
+
+/* left: library total and colour distribution */
+.total{font:300 46px/1.1 var(--sans);letter-spacing:-.04em;color:#effcff}
+.sub{color:var(--muted);font-size:12px;margin:2px 0 12px}
+.dist{display:flex;gap:2px;margin-bottom:20px}
+.dist span{height:4px;padding:4px 0;background-clip:content-box;cursor:pointer;opacity:.85;transition:opacity .2s}
+.dist.sel span{opacity:.22}.dist.sel span.on{opacity:1}
+
+.row{position:relative;display:flex;align-items:baseline;gap:10px;padding:4px 8px;margin:0 -8px;cursor:pointer;color:#9dbbdb;user-select:none}
+.row:hover{background:rgba(90,170,255,.07)}
+.row .name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .n{font:12px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.row .bar{position:absolute;left:8px;bottom:1px;height:1px;background:#1b4f86}
+.row.on{color:#effcff}.row.on .n{color:var(--cyan)}.row.on .bar{background:var(--cyan)}
+.row.on2{color:#fff4e2}.row.on2 .n{color:var(--amber)}.row.on2 .bar{background:var(--amber)}
+.sw{width:7px;height:7px;border-radius:50%;flex:none;align-self:center}
+.sw.star{border-radius:0;font:9px/7px var(--sans);text-align:center;color:var(--muted);overflow:visible}
+#search{width:100%;box-sizing:border-box;background:transparent;border:0;border-bottom:1px solid #18355c;color:var(--ink);
+  font:13px var(--sans);padding:6px 0;margin-bottom:22px;outline:none}
+#search::placeholder{color:#35567f}
+#search:focus{border-bottom-color:#2d6cab}
+
+/* left: field settings */
+#fieldHead{display:flex;justify-content:space-between;cursor:pointer;user-select:none;padding:14px 0 0;border-top:1px solid var(--line)}
+#fieldHead:hover{color:#9dbbdb}
+.set{display:flex;align-items:center;gap:10px;padding:4px 0;color:#9dbbdb}
+.set label{width:104px;flex:none;white-space:nowrap}
+.set output{width:36px;flex:none;text-align:right;font:11px var(--mono);color:var(--muted)}
+.set select{flex:1;min-width:0;background:#06102e;color:#c6daee;border:1px solid #1b3a60;font:12px var(--sans);padding:2px 3px;outline:none}
+.set input[type=color]{width:24px;height:22px;padding:0 1px;border:1px solid #1b3a60;background:none;cursor:pointer}
+input[type=range]{flex:1;min-width:0;-webkit-appearance:none;appearance:none;background:transparent;height:14px;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:#1b3a60}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:#8fd9ef;margin-top:-4px}
+.cathead{display:flex;justify-content:space-between;align-items:baseline}
+#allCats{font:12px var(--mono);letter-spacing:0;text-transform:none;color:var(--muted);cursor:pointer;user-select:none}
+#allCats:hover{color:var(--cyan);text-decoration:underline}
+.resets{display:flex;gap:18px;margin-top:8px}
+.resets span{font:11px var(--mono);color:var(--muted);cursor:pointer}
+.resets span:hover{color:var(--cyan);text-decoration:underline}
+
+/* scene overlays */
+#readout{position:fixed;top:24px;left:304px;text-shadow:0 0 6px #01020f,0 0 2px #01020f;font:11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);white-space:nowrap;pointer-events:none}
+#readout .a{color:var(--cyan)}#readout .b{color:var(--amber)}
+.topactions{position:fixed;top:22px;right:424px;z-index:1}
+.topactions a{font:12px/1.2 var(--mono);color:var(--muted);text-decoration:none;user-select:none}
+.topactions a:hover{color:var(--cyan);text-decoration:underline}
+#built{position:fixed;bottom:18px;left:304px;font:10px var(--mono);letter-spacing:.12em;color:var(--faint);pointer-events:none}
+#hover{position:fixed;left:0;top:0;pointer-events:none;font:13px var(--sans);color:#effcff;background:rgba(2,7,34,.78);
+  padding:2px 8px;max-width:360px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .12s}
+.tag3d{position:fixed;left:0;top:0;pointer-events:none;font:calc(10.5px * var(--font, 1))/1.3 var(--mono);letter-spacing:.13em;text-transform:uppercase;
+  color:#d6ebff;background:rgba(2,7,34,.78);padding:1px 6px;white-space:nowrap;opacity:0;transition:opacity .35s;text-align:center}
+.tag3d .n{color:#7fa6cf}
+/* globe: category names, then a picked category's group names, then a picked group's note titles */
+.gtag{position:fixed;left:0;top:0;pointer-events:none;white-space:nowrap;opacity:0;transition:opacity .3s;color:#d6ebff;
+  text-shadow:0 0 4px #01020f,0 0 4px #01020f,0 0 8px #01020f}
+.gtag.cat{font:calc(11px * var(--font, 1))/1.4 var(--mono);letter-spacing:.13em;text-transform:uppercase}
+.gtag.cat .n{color:#7fa6cf}
+.gtag.arc{font:600 calc(12px * var(--font, 1))/1.4 var(--sans);background:rgba(2,7,34,.72);padding:0 5px}
+.gtag.note{font:calc(12px * var(--font, 1))/1.4 var(--sans);max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.gtag.on{color:#01020f;background:var(--cyan);padding:0 6px;text-shadow:none}.gtag.on .n{color:#0b3a52}
+.gtag.hot{color:var(--cyan)}.gtag.on.hot{color:#01020f}
+#dock{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:3px;
+  border:1px solid var(--line);background:rgba(2,6,28,.55)}
+#dock div{font:11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#6f9ccc;padding:7px 12px;cursor:pointer;user-select:none}
+#dock div:hover{background:rgba(90,170,255,.07);color:#9dbbdb}
+#dock div.on{background:rgba(95,216,255,.10);color:var(--cyan)}
+
+/* right: note inspector */
+.ihead{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.ihead h2{margin:0}
+.nav span{display:inline-block;width:22px;text-align:center;font:18px/1 var(--sans);color:#9dbbdb;cursor:pointer;user-select:none}
+.nav span:hover{color:var(--cyan)}
+.nav span.off{color:#1e3658;cursor:default}
+#relN{font:13px var(--mono);color:#effcff}
+.meta{display:flex;align-items:center;gap:8px;font:11px var(--mono);color:#9dbbdb;letter-spacing:.04em}
+.heading{font:400 28px/1.2 Georgia,"Times New Roman",serif;color:#effcff;margin:14px 0;overflow-wrap:anywhere}
+.heading.long{font-size:21px}
+.body{font:14.5px/1.55 var(--sans);color:#c6daee;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.body a{color:var(--cyan);text-decoration:none}.body a:hover{text-decoration:underline}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:14px}
+.chip{font:11px var(--mono);color:#9dbbdb;border:1px solid #1b3a60;padding:3px 6px;cursor:pointer;user-select:none}
+.chip:hover{color:var(--cyan);border-color:#2d6cab}
+.rel{display:flex;gap:10px;align-items:baseline;padding:8px 6px;margin:0 -6px;border-bottom:1px solid rgba(70,140,230,.10);
+  cursor:pointer;color:#c6daee;line-height:1.45}
+.rel:hover{background:rgba(90,170,255,.07)}
+.rel .more{color:#7f9cbd}
+.rel .o{font:11px var(--mono);color:#5b9cc0;flex:none}
+.rel .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script>
+// On its own, the page reads its two data files. Inside the web Notes app (?embedded) the app hands over the unlocked notes.
+window.CLOUD_INPUT = new URLSearchParams(location.search).has('embedded')
+  ? new Promise(done => addEventListener('message', function take(e){
+      if (e.source !== parent || e.origin !== location.origin || e.data?.type !== 'notes-field') return;
+      removeEventListener('message', take); done(e.data);
+    }))
+  : Promise.all(['notes-data-4.js', 'globe-groups-4.js'].map(src => new Promise(done => {
+      const s = document.createElement('script'); s.src = src; s.onload = s.onerror = done; document.head.append(s);
+    }))).then(() => ({ data: window.NOTE_CLOUD, groups: window.GLOBE_GROUPS, keep: true }));
+</script>
+</head>
+<body>
+<div id="left" class="panel">
+  <div class="total" id="total"></div>
+  <div class="sub" id="sub"></div>
+  <div class="dist" id="dist"></div>
+  <input id="search" placeholder="Search" spellcheck="false" autocomplete="off">
+  <div class="group"><div id="favRow"></div></div>
+  <div class="group"><h2 class="cathead">Categories<span id="allCats">All</span></h2><div id="cats"></div></div>
+  <div class="group">
+    <h2 id="fieldHead">Field settings<span id="fieldSign"></span></h2>
+    <div id="field">
+      <div class="set"><label for="colour">Dot colour</label><select id="colour"><option value="category">Category</option><option value="tint">Single tint</option></select><input id="tint" type="color"></div>
+      <div id="sliders"></div>
+      <div class="resets"><span id="reset">Reset settings</span><span id="resetView" title="R">Reset view</span></div>
+    </div>
+  </div>
+</div>
+<div id="right" class="panel">
+  <section id="insp">
+    <div class="ihead"><h2>Note inspector</h2><span class="nav"><span id="back" title="Back, [">&lsaquo;</span><span id="fwd" title="Forward, ]">&rsaquo;</span></span></div>
+    <div id="note"></div>
+  </section>
+  <section id="relBox">
+    <div class="ihead"><h2>Related notes</h2><span id="relN"></span></div>
+    <div id="rel"></div>
+  </section>
+</div>
+<div id="readout"></div>
+<div class="topactions"></div>
+<div id="built"></div>
+<div id="dock"></div>
+<div id="hover"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const { data: D, groups: GROUPS = D.groups, keep } = await window.CLOUD_INPUT;
+const NOTES = D.notes, N = NOTES.length, CATS = D.cats;
+const KEY = 'noteCloud4.v1', LEFT_W = 280, RIGHT_W = 400;
+// First visit: settings carry over from Note Cloud 3. Its picks don't: the category numbers have changed.
+// keep is off on a computer the web Notes app was told not to remember.
+const saved = keep && JSON.parse(localStorage.getItem(KEY) || 'null')
+  || { ...JSON.parse(localStorage.getItem('noteCloud3.v1') || localStorage.getItem('noteCloud2.v1') || '{}'), layout: 'globe', cam: null, open: null, selA: [], selB: [], arc: -1 };
+const $ = s => document.querySelector(s);
+const fmt = n => n.toLocaleString('en-US');
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const easeInOut = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const hexRGB = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16) / 255);
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+function seeded(seed){ return () => { seed |= 0; seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- category colours ---------- */
+const CAT_HEX = { 'AI': '#7589e0', 'Conversation': '#6a58ee', 'Creativity': '#d94be0', 'Food': '#70b774', 'Health': '#3fe0a4', 'Home': '#a8763c',
+  'Humans + Tech': '#85e3f2', 'Jokes': '#f2dc85', 'Love': '#ec4a72', 'Money': '#b5e04f', 'Parenting': '#e18570', 'Philosophy': '#ae8bd6',
+  'Phrases': '#9a45ea', 'Psychology': '#54afcf', 'Quotes': '#d6a15b', 'Records': '#9e5c99', 'Society': '#c02f8c', 'Software': '#55b79f',
+  'Uncategorised': '#8e9bad', 'Wisdom': '#d1809c' };
+const catHex = c => CAT_HEX[CATS[c]] || '#8e9bad';
+// The same number keys as Notes desktop: A-Z on 0-9, then the same digit twice for 11-99. Uncategorised is 00.
+const catKey = {};
+CATS.filter(c => c !== 'Uncategorised').forEach((c, i) => { catKey[c] = i < 10 ? String(i) : String(i - 9).repeat(2); });
+catKey['Uncategorised'] = '00';
+// Glowing additive dots wash pale colours toward white, so the dots get a richer version of each swatch.
+const saturate = (rgb, k) => { const l = rgb[0] * .3 + rgb[1] * .55 + rgb[2] * .15; return rgb.map(v => clamp01(l + (v - l) * k)); };
+const CAT_RGB = CATS.map((_, c) => saturate(hexRGB(catHex(c)), 1.6));
+
+/* ---------- field settings ---------- */
+const RANGES = [
+  ['vis1', 'Visibility 1', 10, 100, 100, '%', 'Normal and highlighted dots'],
+  ['vis2', 'Visibility 2', 0, 100, 30, '%', 'Dimmed dots'],
+  ['size', 'Dot size', 50, 220, 100, '%'],
+  ['spacing', 'Spacing', 65, 135, 100, '%'],
+  ['reach', 'Hover reach', 0, 160, 70, 'px'],
+  ['glide', 'Orbit glide', 0, 100, 50, '%'],
+  ['speed', 'Animation speed', 25, 300, 100, '%'],
+  ['font', 'Font size', 60, 200, 100, '%', 'Labels in the cloud'],
+  ['fontVis', 'Font visibility', 0, 100, 100, '%', 'Labels in the cloud'],
+];
+const DEFAULTS = { colour: 'category', tint: '#38bdff', ...Object.fromEntries(RANGES.map(r => [r[0], r[4]])) };
+const set = { ...DEFAULTS, ...(saved.set || {}) };
+if (!/^#[0-9a-f]{6}$/i.test(set.tint)) set.tint = DEFAULTS.tint;
+for (const [id, , min, max] of RANGES) if (!Number.isFinite(set[id])) set[id] = DEFAULTS[id]; else set[id] = Math.min(max, Math.max(min, set[id]));
+let tintRGB = hexRGB(set.tint);
+const baseRGB = c => set.colour === 'tint' ? tintRGB : CAT_RGB[c];
+const spacingNow = () => set.spacing / 100;
+
+/* ---------- layouts: one target position per note ---------- */
+const catCount = CATS.map((_, c) => NOTES.filter(n => n.c === c).length);
+const maxCat = Math.max(...catCount);
+const byCatThenMeaning = NOTES.map((_, i) => i).sort((a, b) => NOTES[a].c - NOTES[b].c || NOTES[a].m[0] - NOTES[b].m[0]);
+
+function cubeLayout(mixed){
+  const n = Math.ceil(Math.cbrt(N)), h = (n - 1) / 2, slots = [];
+  for (let y = 0; y < n; y++) for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) slots.push([x - h, y - h, z - h]);
+  // Spare slots come out of the hidden centre, so the outside stays a full cube.
+  const spare = new Set(slots.map((p, i) => [p[0]*p[0] + p[1]*p[1] + p[2]*p[2] + i * 1e-7, i])
+    .sort((a, b) => a[0] - b[0]).slice(0, n ** 3 - N).map(a => a[1]));
+  const keep = slots.filter((_, i) => !spare.has(i));
+  let order = byCatThenMeaning.slice();
+  if (mixed){ const r = seeded(7); for (let i = order.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } }
+  const out = new Float32Array(N * 3);
+  order.forEach((ni, k) => out.set(keep[k], ni * 3));
+  return { pos: out, dot: 1, tags: [] };
+}
+
+function towersLayout(){
+  const F = 3, per = F * F, pitch = F + 3.4, cols = 5, rows = Math.ceil(CATS.length / cols);
+  const order = CATS.map((_, c) => c).sort((a, b) => catCount[b] - catCount[a]); // tallest at the back
+  const maxH = Math.ceil(maxCat / per), layer = .7, floor = -(maxH - 1) * layer / 2 + 2;   // slim towers, so the heights tell the story; +2 lifts the front names clear of the dock
+  const at = {}, tags = [];
+  order.forEach((c, k) => {
+    const x = (k % cols - (cols - 1) / 2) * pitch, z = (Math.floor(k / cols) - (rows - 1) / 2) * pitch;
+    at[c] = [x, z];
+    tags.push({ p: [x, floor - 1.4, z + F / 2], html: `${esc(CATS[c])} <span class="n">${fmt(catCount[c])}</span>` });
+  });
+  const fill = CATS.map(() => 0), out = new Float32Array(N * 3);
+  for (const i of byCatThenMeaning){
+    const c = NOTES[i].c, k = fill[c]++, a = k % per, [tx, tz] = at[c];
+    out.set([tx + (a % F) - (F - 1) / 2, floor + Math.floor(k / per) * layer, tz + Math.floor(a / F) - (F - 1) / 2], i * 3);
+  }
+  return { pos: out, dot: 1, tags, room: 1.45 };
+}
+
+// Planar: one upright sheet per category, side by side.
+// equalSpacing: every dot the same distance apart, so a sheet's size shows how many notes it holds.
+// Otherwise every sheet is the same size and its dots spread out to fill it.
+const SHEET_HW = 8, SHEET_HH = 11, SHEET_GAP = 2.4;
+const sheetPitch = Math.sqrt(4 * SHEET_HW * SHEET_HH / maxCat);   // the biggest category fills a full sheet
+function planarLayout(equalSpacing){
+  const out = new Float32Array(N * 3), sheets = [], groups = CATS.map(() => []);
+  for (const i of byCatThenMeaning) groups[NOTES[i].c].push(i);
+  const active = groups.map((g, c) => [g, c]).filter(([g]) => g.length);
+  active.forEach(([g, c], k) => {
+    const x = ((active.length - 1) / 2 - k) * SHEET_GAP;
+    const cols = Math.max(1, Math.round(Math.sqrt(g.length * SHEET_HW / SHEET_HH))), rows = Math.ceil(g.length / cols);
+    const hw = equalSpacing ? cols * sheetPitch / 2 : SHEET_HW;
+    const hh = equalSpacing ? g.length * sheetPitch / (2 * cols) : SHEET_HH;
+    g.forEach((ni, j) => {
+      const row = Math.floor(j / cols), col = j % cols, rowLen = Math.min(cols, g.length - row * cols);
+      const y = equalSpacing ? ((rows - 1) / 2 - row) * sheetPitch : hh * (1 - (2 * row + 1) / rows);
+      const z = equalSpacing ? (col + Math.floor((cols - rowLen) / 2) - (cols - 1) / 2) * sheetPitch : hw * (2 * col + 1 - rowLen) / cols;
+      out.set([x, y, z], ni * 3);
+    });
+    sheets.push({ x, hw, hh, c });
+  });
+  return { pos: out, dot: 0.8, tags: [], sheets };
+}
+
+function meaningLayout(){
+  const out = new Float32Array(N * 3);
+  NOTES.forEach((n, i) => out.set(n.m, i * 3));
+  const labels = D.labels.slice().sort((a, b) => b.s - a.s);   // biggest clusters win when names overlap
+  return { pos: out, dot: 0.85, tags: labels.map(l => ({ p: l.p, html: esc(l.t) })) };
+}
+
+// Globe: each category is a wedge, each line of longitude ("arc") holds about 25 similar notes.
+// The arcs and their names come from globe-groups-4.js by note id; new notes join the nearest arc of their category.
+const GLOBE_R = 11, GLOBE_TOP = 0.88, HUB_R = 1.15, NODE_R = 1.05, WEDGE_GAP = 1.6;
+const globePoint = (lon, y, r) => { const q = Math.sqrt(Math.max(0, 1 - y * y)); return [r * q * Math.sin(lon), r * y, r * q * Math.cos(lon)]; };
+const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+
+// Without the file: halve the category along its widest direction until there are enough arcs.
+function splitByMeaning(idx, k){
+  if (k < 2) return [idx];
+  const span = [0, 1, 2].map(a => { const v = idx.map(i => NOTES[i].m[a]); return Math.max(...v) - Math.min(...v); });
+  const a = span.indexOf(Math.max(...span)), s = idx.slice().sort((p, q) => NOTES[p].m[a] - NOTES[q].m[a]);
+  const k1 = k >> 1, cut = Math.round(s.length * k1 / k);
+  return [...splitByMeaning(s.slice(0, cut), k1), ...splitByMeaning(s.slice(cut), k - k1)];
+}
+function commonWord(idx){
+  const n = {}; for (const i of idx) for (const w of new Set(NOTES[i].t.toLowerCase().match(/[a-z]{5,}/g) || [])) n[w] = (n[w] || 0) + 1;
+  return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'notes';
+}
+function globeArcs(){
+  const byId = new Map(NOTES.map((n, i) => [n.i, i])), arcs = [];
+  CATS.forEach((_, c) => {
+    const all = NOTES.map((_, i) => i).filter(i => NOTES[i].c === c);
+    if (!all.length) return;
+    let mine = (GROUPS || []).filter(g => g.c === c)
+      .map(g => ({ c, t: g.t, ids: g.ids.map(id => byId.get(id)).filter(i => i !== undefined && NOTES[i].c === c) })).filter(g => g.ids.length);
+    if (!mine.length) mine = splitByMeaning(all, Math.max(2, Math.round(all.length / 25))).filter(g => g.length).map(ids => ({ c, t: commonWord(ids), ids }));
+    const placed = new Set(mine.flatMap(g => g.ids)), centre = mine.map(g => [0, 1, 2].map(a => g.ids.reduce((s, i) => s + NOTES[i].m[a], 0) / g.ids.length));
+    for (const i of all) if (!placed.has(i)){
+      let b = 0; centre.forEach((p, k) => { if (dist2(p, NOTES[i].m) < dist2(centre[b], NOTES[i].m)) b = k; });
+      const ids = mine[b].ids; let at = 0; ids.forEach((j, k) => { if (dist2(NOTES[j].m, NOTES[i].m) < dist2(NOTES[ids[at]].m, NOTES[i].m)) at = k; });
+      ids.splice(at + 1, 0, i);
+    }
+    arcs.push(...mine);
+  });
+  return arcs;
+}
+const ARCS = globeArcs(), arcOf = new Int16Array(N), hubs = [];
+function globeLayout(){
+  const out = new Float32Array(N * 3), used = CATS.map((_, c) => c).filter(c => ARCS.some(a => a.c === c));
+  const step = 2 * Math.PI / (ARCS.length + used.length * WEDGE_GAP);
+  let lon = 0;
+  for (const c of used){
+    const mine = ARCS.filter(a => a.c === c), k = mine.length, first = lon;
+    // Each arc's own dot sits at a different height from its neighbours', so a category's group names get a row each.
+    const row = mine.map((_, j) => j * 0.618034 % 1).map((v, j, all) => all.filter(u => u < v).length);
+    mine.forEach((a, j) => {
+      a.lon = lon + step / 2; lon += step;
+      a.node = globePoint(a.lon, 0.8 * (1 - 2 * (row[j] + .5) / k), GLOBE_R * NODE_R);
+      // Even steps in height, not angle: titles line up evenly and nothing piles up at the poles.
+      a.ids.forEach((i, n) => { arcOf[i] = ARCS.indexOf(a); out.set(globePoint(a.lon, GLOBE_TOP * (1 - 2 * (n + .5) / a.ids.length), GLOBE_R), i * 3); });
+    });
+    hubs[c] = { c, lon: (first + lon) / 2, p: globePoint((first + lon) / 2, 0, GLOBE_R * HUB_R) };
+    lon += step * WEDGE_GAP;
+  }
+  return { pos: out, dot: 0.95, tags: [], room: 1.34 };   // room for the category names around it and the dock below
+}
+
+const LAYOUTS = { cube: cubeLayout(false), mixed: cubeLayout(true), towers: towersLayout(),
+  planar: planarLayout(true), sheets: planarLayout(false), meaning: meaningLayout(), globe: globeLayout() };
+const DOCK = [['cube', 'C'], ['mixed', 'X'], ['towers', 'T'], ['planar', 'P'], ['meaning', 'M'], ['globe', 'G']];
+const LAYOUT_NAME = { planar: 'planar, equal spacing', sheets: 'planar, equal sheets' };
+const isPlanar = name => name === 'planar' || name === 'sheets';
+for (const L of Object.values(LAYOUTS)){
+  let r = []; for (let i = 0; i < N; i++) r.push(Math.hypot(L.pos[i*3], L.pos[i*3+1], L.pos[i*3+2]));
+  r.sort((a, b) => a - b); L.radius = r[Math.floor(N * .98)];
+}
+
+/* ---------- state ---------- */
+const state = {
+  layout: LAYOUTS[saved.layout] ? saved.layout : 'cube',
+  selA: new Set(saved.selA || []), selB: new Set(saved.selB || []),
+  arc: saved.layout === 'globe' && ARCS[saved.arc] ? saved.arc : -1,   // the picked group, globe only
+  search: saved.search || '', open: -1, fieldOpen: saved.fieldOpen !== false,
+};
+const openId = saved.open;
+if (openId) state.open = NOTES.findIndex(n => n.i === openId);
+function save(){
+  if (!keep) return;
+  localStorage.setItem(KEY, JSON.stringify({ layout: state.layout, arc: state.arc, selA: [...state.selA], selB: [...state.selB], search: state.search,
+    open: state.open >= 0 ? NOTES[state.open].i : null, panel: panelNote >= 0 ? NOTES[panelNote].i : null, set, fieldOpen: state.fieldOpen,
+    cam: camera.position.toArray(), target: controls.target.toArray() }));
+}
+
+/* ---------- three.js scene ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 500);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.rotateSpeed = .6; controls.zoomSpeed = .8;
+controls.minDistance = 2; controls.maxDistance = 140;
+const applyGlide = () => { controls.dampingFactor = 0.3 * Math.pow(0.0667, set.glide / 100); };
+applyGlide();
+if (saved.cam){ camera.position.fromArray(saved.cam); controls.target.fromArray(saved.target); }
+else { const d = fitDist(LAYOUTS[state.layout], RIGHT_W); camera.position.set(d * .52, d * (state.layout === 'globe' ? .2 : .42), d * .74).setLength(d); }
+
+const pos = new Float32Array(LAYOUTS[state.layout].pos);      // where each dot is now (before spacing and hover pop)
+const shown = new Float32Array(N * 3);                         // what is drawn
+const col = new Float32Array(N * 3), alp = new Float32Array(N), siz = new Float32Array(N);
+const geo = new THREE.BufferGeometry();
+geo.setAttribute('position', new THREE.BufferAttribute(shown, 3).setUsage(THREE.DynamicDrawUsage));
+geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
+geo.setAttribute('aAlpha', new THREE.BufferAttribute(alp, 1).setUsage(THREE.DynamicDrawUsage));
+geo.setAttribute('aSize', new THREE.BufferAttribute(siz, 1).setUsage(THREE.DynamicDrawUsage));
+const uniforms = { uPx: { value: 1 }, uFocus: { value: 30 }, uDof: { value: 14 }, uDrift: { value: 0.7 } };
+const mat = new THREE.ShaderMaterial({
+  uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `
+    attribute vec3 aColor; attribute float aAlpha; attribute float aSize;
+    uniform float uPx, uFocus, uDof;
+    varying vec3 vColor; varying float vAlpha, vBlur, vCore;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      float depth = -mv.z;
+      float b = clamp(abs(depth - uFocus) / uDof, 0.0, 1.0);
+      vBlur = b * b * (3.0 - 2.0 * b);
+      float grow = 2.4 + vBlur * 4.2;          // sprite = sharp core + glow, grows as it blurs
+      vCore = 1.0 / grow;
+      gl_PointSize = max(aSize * uPx / depth * grow, 1.5);
+      vColor = aColor; vAlpha = aAlpha;
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    uniform float uDrift;
+    varying vec3 vColor; varying float vAlpha, vBlur, vCore;
+    void main(){
+      float d = length(gl_PointCoord * 2.0 - 1.0);
+      if (d > 1.0) discard;
+      float r = mix(vCore, 0.82, vBlur);
+      float disc = 1.0 - smoothstep(r - mix(r * 0.4, 0.55, vBlur), r, d);
+      float glow = exp(-d * d * 6.0) * (1.0 - vBlur);
+      float a = (disc * mix(1.0, 0.22, vBlur) + glow * 0.32) * vAlpha;
+      vec3 c = mix(vColor, vColor * vec3(0.42, 0.66, 1.0), vBlur * uDrift);   // out of focus drifts deeper blue (less with category colours)
+      gl_FragColor = vec4(c, a);
+    }`
+});
+scene.add(new THREE.Points(geo, mat));
+
+/* ---------- planar sheet outlines: thin line + faint fill, fade in once the dots land ---------- */
+const sheetGroups = {};
+for (const name of ['planar', 'sheets']){
+  const g = new THREE.Group(); g.visible = false; g.userData.fade = 0;
+  for (const s of LAYOUTS[name].sheets){
+    const p = [[s.x, s.hh, -s.hw], [s.x, s.hh, s.hw], [s.x, -s.hh, s.hw], [s.x, -s.hh, -s.hw]].map(v => new THREE.Vector3(...v));
+    const opts = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 };
+    const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(p), new THREE.LineBasicMaterial(opts));
+    const fill = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints([p[0], p[1], p[2], p[0], p[2], p[3]]),
+      new THREE.MeshBasicMaterial({ ...opts, side: THREE.DoubleSide }));
+    line.userData.c = fill.userData.c = s.c;
+    g.add(line, fill);
+  }
+  scene.add(g); sheetGroups[name] = g;
+}
+function sheetStrength(c){
+  const A = state.selA, B = state.selB;
+  if (A.size || B.size) return (A.has(c) || B.has(c) ? set.vis1 : set.vis2) / 100;
+  return set.vis1 / 100;
+}
+
+/* ---------- globe: stems, group dots and category dots ---------- */
+// Curved lines as thin ribbons, so they can be wider than a pixel, fade with depth and grow from their root.
+const lineUniforms = { uRes: { value: new THREE.Vector2(1, 1) }, uPr: { value: 1 }, uMid: { value: 30 }, uR: { value: 11 } };
+function ribbon(curves, seg = 26){
+  const V = curves.length * (seg + 1) * 2, at = { position: 3, aPrev: 3, aNext: 3, aCol: 3, aSide: 1, aT: 1, aA: 1, aW: 1 }, arr = {}, index = [];
+  for (const k in at) arr[k] = new Float32Array(V * at[k]);
+  let v = 0;
+  for (const { p, c0, c1 = c0, a = 1, w = 1 } of curves){
+    const bez = new THREE.CubicBezierCurve3(...p.map(q => new THREE.Vector3(...q))), pts = bez.getPoints(seg).map(q => q.toArray());
+    for (let k = 0; k <= seg; k++){
+      for (const side of [-1, 1]){
+        arr.position.set(pts[k], v * 3); arr.aPrev.set(pts[Math.max(0, k - 1)], v * 3); arr.aNext.set(pts[Math.min(seg, k + 1)], v * 3);
+        arr.aCol.set(mix(c0, c1, k / seg), v * 3); arr.aSide[v] = side; arr.aT[v] = k / seg; arr.aA[v] = a; arr.aW[v] = w; v++;
+      }
+      if (k < seg) index.push(v - 2, v - 1, v, v - 1, v + 1, v);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const k in at) g.setAttribute(k, new THREE.BufferAttribute(arr[k], at[k]));
+  g.setIndex(index);
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    uniforms: { ...lineUniforms, uFade: { value: 0 }, uGrow: { value: 0 } },
+    vertexShader: `
+      attribute vec3 aPrev, aNext, aCol; attribute float aSide, aT, aA, aW;
+      uniform vec2 uRes; uniform float uPr, uMid, uR, uFade, uGrow;
+      varying vec3 vCol; varying float vA, vEdge, vHalf;
+      void main(){
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        mat4 M = projectionMatrix * modelViewMatrix;
+        vec4 c = projectionMatrix * mv, a = M * vec4(aPrev, 1.0), b = M * vec4(aNext, 1.0);
+        vec2 d = (b.xy / b.w - a.xy / a.w) * uRes; d = d / max(length(d), 1e-4);
+        vHalf = aW * 0.5 * uPr; vEdge = aSide * (vHalf + 0.5);
+        c.xy += vec2(-d.y, d.x) * vEdge / uRes * 2.0 * c.w;
+        vCol = aCol;
+        vA = aA * uFade * mix(1.0, 0.22, smoothstep(uMid - uR, uMid + uR, -mv.z)) * (1.0 - smoothstep(uGrow * 1.2 - 0.2, uGrow * 1.2, aT));
+        gl_Position = c;
+      }`,
+    fragmentShader: `
+      varying vec3 vCol; varying float vA, vEdge, vHalf;
+      void main(){ gl_FragColor = vec4(vCol, vA * clamp(vHalf + 0.5 - abs(vEdge), 0.0, 1.0)); }` });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false;
+  return mesh;
+}
+const inward = (p, k) => p.map(v => v * k);
+const globeGroup = new THREE.Group(); globeGroup.visible = false; scene.add(globeGroup);
+let globeFade = 0, stems = null, noteLines = [], noteKey = '';
+const stemNow = new Float32Array(ARCS.length), STEM_SEG = 40;
+function buildStems(){
+  if (stems){ globeGroup.remove(stems); stems.geometry.dispose(); stems.material.dispose(); }
+  stems = ribbon(ARCS.map(a => { const h = hubs[a.c].p; return { p: [h, inward(h, .25), inward(a.node, .42), a.node], c0: baseRGB(a.c), a: 0, w: 1.4 }; }), STEM_SEG);
+  globeGroup.add(stems);
+}
+buildStems();
+
+// Category dots (first) and group dots, drawn with the same glow as the notes.
+const HUB_LIST = hubs.filter(Boolean), HN = HUB_LIST.length, KN = HN + ARCS.length;
+const knot = { pos: new Float32Array(KN * 3), col: new Float32Array(KN * 3), alp: new Float32Array(KN), siz: new Float32Array(KN),
+  sx: new Float32Array(KN), sy: new Float32Array(KN), sw: new Float32Array(KN) };
+const knotAt = k => k < HN ? HUB_LIST[k].p : ARCS[k - HN].node, knotCat = k => k < HN ? HUB_LIST[k].c : ARCS[k - HN].c;
+const knotGeo = new THREE.BufferGeometry();
+for (const [n, a, w] of [['position', knot.pos, 3], ['aColor', knot.col, 3], ['aAlpha', knot.alp, 1], ['aSize', knot.siz, 1]])
+  knotGeo.setAttribute(n, new THREE.BufferAttribute(a, w).setUsage(THREE.DynamicDrawUsage));
+const knots = new THREE.Points(knotGeo, mat); knots.frustumCulled = false; knots.visible = false; scene.add(knots);
+
+// 0 = nothing picked, 1 = part of the pick, -1 = faded
+const catPicked = c => state.selA.has(c) || state.selB.has(c);
+const anyCat = () => [...state.selA, ...state.selB].some(k => k !== 'fav');
+const arcPick = a => state.arc >= 0 ? (a === state.arc ? 1 : -1) : anyCat() ? (catPicked(ARCS[a].c) ? 1 : -1) : 0;
+const hubPick = c => anyCat() ? (catPicked(c) ? 1 : -1) : 0;
+const related = i => NOTES[i].r.filter(j => NOTES[j] && j !== i);
+
+// Lines to single notes: only inside the picked category or group, plus the open note's related notes.
+function updateNoteLines(){
+  const on = state.layout === 'globe';
+  const key = on ? JSON.stringify([state.arc, [...state.selA], [...state.selB], state.search, state.open, set.colour, set.tint]) : '';
+  if (key === noteKey) return;
+  noteKey = key;
+  for (const l of noteLines) l.userData.on = 0;
+  if (!on) return;
+  const add = (curves, seg) => { if (!curves.length) return; const l = ribbon(curves, seg); l.userData.on = 1; l.userData.grow = 0; noteLines.push(l); globeGroup.add(l); };
+  const at = i => Array.from(LAYOUTS.globe.pos.subarray(i * 3, i * 3 + 3)), one = state.arc >= 0;
+  const ids = NOTES.map((_, i) => i).filter(i => lit[i] && arcPick(arcOf[i]) === 1);
+  const a = (one ? .5 : Math.min(.3, 2.4 / Math.sqrt(ids.length))) * (state.open >= 0 ? .3 : 1);
+  add(ids.map(i => { const arc = ARCS[arcOf[i]], p = at(i);
+    return { p: [arc.node, inward(arc.node, .5), inward(p, .45), p], c0: mix(baseRGB(arc.c), WHITE, .2), a, w: one ? 1.3 : 1 }; }), one ? 30 : 18);
+  if (state.open >= 0){
+    const p = at(state.open), c = mix(baseRGB(NOTES[state.open].c), WHITE, .5);
+    add(related(state.open).map(j => { const q = at(j), pull = .2 + .45 * Math.max(0, 1 - Math.sqrt(dist2(p, q)) / GLOBE_R);
+      return { p: [p, inward(p, pull), inward(q, pull), q], c0: c, c1: mix(baseRGB(NOTES[j].c), WHITE, .35), a: .95, w: 2.2 }; }), 44);
+  }
+}
+
+/* ---------- dot looks: [colour, alpha, size] ---------- */
+const WHITE = [1, 1, 1], AMBER = [1.00, 0.74, 0.36];
+const HOVER_C = [0.78, 0.98, 1.00];
+const baseSize = NOTES.map(n => 0.10 + 0.05 * clamp01(Math.log10(Math.max(n.n, 10)) / 3.7));
+const vFrom = new Float32Array(N * 5), vTo = new Float32Array(N * 5), vStart = new Float64Array(N);
+const cur = new Float32Array(N * 5);   // r g b alpha size, before hover
+let lit = new Uint8Array(N);           // 1 = A, 2 = B, 3 = both
+
+function matches(){
+  const words = state.search.toLowerCase().split(/\s+/).filter(w => w && w !== 'and' && w !== '&');
+  if (!words.length) return null;
+  return NOTES.map(n => { const hay = (n.t + '\n' + n.b + '\n' + n.k.join(' ')).toLowerCase(); return words.every(w => hay.includes(w)); });
+}
+function inSet(set, n){ return set.has(n.c) || (set.has('fav') && n.f); }
+
+function lookOf(i, m){
+  const n = NOTES[i], base = baseRGB(n.c), v1 = set.vis1 / 100;
+  const A = state.selA.size, B = state.selB.size;
+  const ok = !m || m[i];
+  const inArc = state.arc < 0 || arcOf[i] === state.arc;
+  let a = A ? inSet(state.selA, n) && ok && inArc : (!B && m ? m[i] : false);
+  let b = B ? inSet(state.selB, n) && ok && inArc : false;
+  lit[i] = (a ? 1 : 0) | (b ? 2 : 0);
+  if (i === state.open) return [WHITE, 1, 2.3];
+  if (state.open >= 0 && NOTES[state.open].r.includes(i)) return [mix(base, WHITE, .55), 1, 1.7];
+  if (a && b) return [WHITE, v1, 1.6];
+  if (a) return [mix(base, WHITE, set.colour === 'tint' ? .75 : .4), v1, 1.45];
+  if (b) return [AMBER, v1, 1.45];
+  if (A || B || m || (state.open >= 0 && state.layout === 'globe')) return [base.map(x => x * .5), set.vis2 / 100, .85];
+  return n.f ? [mix(base, WHITE, .55), v1, 1.3] : [base, .85 * v1, 1];
+}
+
+// Restyle every dot. The change travels outward from `origin` as a wave.
+function restyle(origin = [0, 0, 0], spread = 560){
+  const m = matches(), now = performance.now(), R = LAYOUTS[state.layout].radius * 1.1;
+  for (let i = 0; i < N; i++){
+    const [c, a, s] = lookOf(i, m), k = i * 5;
+    for (let j = 0; j < 5; j++) vFrom[k + j] = cur[k + j];
+    vTo[k] = c[0]; vTo[k + 1] = c[1]; vTo[k + 2] = c[2]; vTo[k + 3] = a; vTo[k + 4] = s * baseSize[i];
+    const d = Math.hypot(pos[i*3] - origin[0], pos[i*3+1] - origin[1], pos[i*3+2] - origin[2]);
+    vStart[i] = now + Math.min(d / R, 1) * spread;
+  }
+  updateReadout(m); updateNoteLines(); showGlobeTags();
+}
+
+/* ---------- moving between layouts ---------- */
+const pFrom = new Float32Array(N * 3), pDelay = new Float32Array(N);
+let pT0 = -1, P_DUR = 1300;
+function setLayout(name, fly = true){
+  if (!LAYOUTS[name]) return;
+  if (name === 'planar' && isPlanar(state.layout)) name = state.layout === 'planar' ? 'sheets' : 'planar';   // pressing Planar again switches its spacing
+  const k = set.speed / 100;   // Animation speed: shorter morph, stagger and camera flight
+  P_DUR = 1300 / k;
+  const relook = (state.layout === 'globe') !== (name === 'globe') && state.open >= 0 || state.arc >= 0;   // the globe fades everything around an open note
+  if (name !== 'globe') state.arc = -1;
+  state.layout = name; pFrom.set(pos); pT0 = performance.now();
+  const r = seeded(3); for (let i = 0; i < N; i++) pDelay[i] = r() * 420 / k;
+  renderDock(); showTags(); save();
+  if (relook) restyle(); else { updateReadout(matches()); updateNoteLines(); showGlobeTags(); }
+  if (!fly) return;
+  const L = LAYOUTS[name];
+  if (name === 'globe'){ globeView(P_DUR); return; }
+  if (state.open >= 0) flyTo(scaledAt(L.pos, state.open), noteDist(), P_DUR + 200 / k);
+  else flyTo([0, 0, 0], fitDist(L), P_DUR);
+}
+
+/* ---------- camera flights ---------- */
+const scaledAt = (arr, i) => [arr[i*3] * spacingNow(), arr[i*3+1] * spacingNow(), arr[i*3+2] * spacingNow()];
+// Far enough back that the whole shape fits the space between the panels.
+function fitDist(L, rightW = $('#right').offsetWidth){
+  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), th = tv * Math.max(200, innerWidth - LEFT_W - rightW) / innerHeight;
+  return L.radius * spacingNow() * (L.room || 1.15) / Math.min(tv, th);
+}
+const noteDist = () => fitDist(LAYOUTS[state.layout], RIGHT_W) * 0.62;
+let flight = null;
+// Back to the starting view: centred on the whole shape, seen from the original angle.
+const HOME_DIR = new THREE.Vector3(.52, .42, .74).normalize();
+function resetView(){
+  if (state.layout === 'globe'){ orbitTo(Math.atan2(HOME_DIR.x, HOME_DIR.z), fitDist(LAYOUTS.globe, RIGHT_W)); return; }
+  const d = fitDist(LAYOUTS[state.layout], RIGHT_W);
+  flight = { t0: performance.now(), dur: 900 * 100 / set.speed, fromP: camera.position.clone(), fromT: controls.target.clone(),
+    toT: new THREE.Vector3(), toP: HOME_DIR.clone().multiplyScalar(d) };
+}
+function flyTo(target, dist, dur = 900){
+  const dir = camera.position.clone().sub(controls.target).normalize();
+  const t = new THREE.Vector3().fromArray(Array.from(target));
+  flight = { t0: performance.now(), dur, fromP: camera.position.clone(), fromT: controls.target.clone(), toT: t, toP: t.clone().add(dir.multiplyScalar(dist)) };
+}
+// Globe flights travel around the globe, never through it. `lon` is the longitude that ends up facing the camera.
+const GLOBE_TILT = 0.2, orb = new THREE.Spherical(), orbV = new THREE.Vector3();
+function orbitTo(lon, dist, dur = 1000 * 100 / set.speed){
+  const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+  let turn = (lon - from.theta) % (2 * Math.PI); if (turn > Math.PI) turn -= 2 * Math.PI; if (turn < -Math.PI) turn += 2 * Math.PI;
+  flight = { t0: performance.now(), dur, from, fromT: controls.target.clone(), toT: new THREE.Vector3(), to: new THREE.Spherical(dist, Math.PI / 2 - GLOBE_TILT, from.theta + turn) };
+}
+// The pick sits to the right of the middle, so its names run out over the dark.
+function globeView(dur){
+  const d = fitDist(LAYOUTS.globe, RIGHT_W), cats = [...state.selA].filter(k => k !== 'fav');
+  if (state.open >= 0) orbitTo(ARCS[arcOf[state.open]].lon - .6, d, dur);
+  else if (state.arc >= 0) orbitTo(ARCS[state.arc].lon - .75, d, dur);
+  else if (cats.length === 1 && hubs[cats[0]]) orbitTo(hubs[cats[0]].lon - .4, d, dur);
+  else orbitTo(new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)).theta, d, dur);
+}
+controls.addEventListener('start', () => { flight = null; dragging = true; });
+controls.addEventListener('end', () => { dragging = false; save(); });
+
+/* ---------- left panel ---------- */
+$('#total').textContent = fmt(N);
+$('#sub').textContent = `notes across ${CATS.length} categories`;
+CATS.forEach((c, i) => {
+  const s = document.createElement('span');
+  s.style.flexGrow = catCount[i]; s.style.backgroundColor = catHex(i); s.dataset.key = i; s.title = `${c} ${fmt(catCount[i])}`;
+  s.addEventListener('click', e => pick(String(i), e.shiftKey));
+  $('#dist').append(s);
+});
+
+function catRow(key, name, count, max, title, swatch){
+  const el = document.createElement('div');
+  el.className = 'row'; el.dataset.key = key; if (title) el.title = title;
+  el.innerHTML = `${swatch}<span class="name">${esc(name)}</span><span class="n">${fmt(count)}</span><span class="bar" style="width:${Math.max(2, count / max * 150)}px"></span>`;
+  el.addEventListener('click', e => pick(key, e.shiftKey));
+  return el;
+}
+$('#favRow').append(catRow('fav', 'Favourites', NOTES.filter(n => n.f).length, maxCat, 'F', '<span class="sw star">★</span>'));
+CATS.forEach((c, i) => $('#cats').append(catRow(String(i), c, catCount[i], maxCat, catKey[c], `<span class="sw" style="background:${catHex(i)}"></span>`)));
+function renderRows(){
+  document.querySelectorAll('#left .row').forEach(el => {
+    const k = el.dataset.key === 'fav' ? 'fav' : Number(el.dataset.key);
+    el.classList.toggle('on', state.selA.has(k)); el.classList.toggle('on2', state.selB.has(k));
+  });
+  let any = false;
+  document.querySelectorAll('#dist span').forEach(s => {
+    const k = Number(s.dataset.key), on = state.selA.has(k) || state.selB.has(k);
+    s.classList.toggle('on', on); any ||= on;
+  });
+  $('#dist').classList.toggle('sel', any);
+}
+$('#allCats').addEventListener('click', () => { if (!state.selA.size && !state.selB.size) return; state.arc = -1; state.selA.clear(); state.selB.clear(); renderRows(); restyle(); save(); });
+function pick(key, second){
+  const k = key === 'fav' ? 'fav' : Number(key), hadArc = state.arc >= 0;
+  state.arc = -1;
+  if (second){ state.selB.has(k) ? state.selB.delete(k) : (state.selB.add(k), state.selA.delete(k)); }
+  else if (state.selA.has(k) && state.selA.size === 1){ if (!hadArc) state.selA.clear(); }   // from a group, its category comes back first
+  else { state.selA = new Set([k]); state.selB.delete(k); }
+  if (state.layout === 'globe' && !second && state.selA.size && k !== 'fav') state.open = -1;   // the globe turns to the category
+  renderRows(); restyle(); save();
+  if (state.layout === 'globe' && !second && state.selA.size && k !== 'fav') globeView();
+}
+// Pick one group on the globe. Picking it again steps back to its category.
+function pickArc(a){
+  if (a === state.arc) a = -1;
+  else if (!catPicked(ARCS[a].c)){ state.selA = new Set([ARCS[a].c]); state.selB.clear(); }
+  state.arc = a; state.open = -1;
+  renderRows(); restyle(); save(); globeView();
+}
+
+// field settings
+// Mouse wheel anywhere on a settings row nudges its control: up = more, or the previous dropdown choice.
+// Quick wheel turns accelerate: each notch within 150 ms of the last adds half a step, up to 6 steps a notch.
+function wheelRow(row, control, step){
+  let lastT = 0, lastDir = 0, streak = 0;
+  row.addEventListener('wheel', e => {
+    e.preventDefault();
+    const c = control(), dir = e.deltaY < 0 ? 1 : -1, now = performance.now();
+    streak = now - lastT < 150 && dir === lastDir ? streak + 1 : 0;
+    lastT = now; lastDir = dir;
+    if (c.tagName === 'SELECT'){
+      const k = Math.max(0, Math.min(c.options.length - 1, c.selectedIndex - dir));
+      if (k !== c.selectedIndex){ c.selectedIndex = k; c.dispatchEvent(new Event('change')); }
+      return;
+    }
+    const before = c.value; c.value = Number(c.value) + dir * Math.round(step * Math.min(6, 1 + streak * 0.5));
+    if (c.value !== before) c.dispatchEvent(new Event('input'));
+  }, { passive: false });
+}
+wheelRow($('#colour').closest('.set'), () => $('#colour'));
+for (const [id, label, min, max, , unit, tip] of RANGES){
+  const row = document.createElement('div'); row.className = 'set';
+  row.innerHTML = `<label for="${id}"${tip ? ` title="${tip}"` : ''}>${label}</label><input type="range" id="${id}" min="${min}" max="${max}"><output id="${id}Out"></output>`;
+  row.querySelector('input').addEventListener('input', e => {
+    set[id] = e.target.valueAsNumber; $(`#${id}Out`).textContent = set[id] + unit;
+    if (id === 'glide') applyGlide();
+    if (id === 'vis1' || id === 'vis2') restyle([0, 0, 0], 0);
+    save();
+  });
+  wheelRow(row, () => row.querySelector('input'), max - min > 100 ? 5 : 2);
+  $('#sliders').append(row);
+}
+function syncSettings(){
+  $('#colour').value = set.colour; $('#tint').value = set.tint;
+  for (const [id, , , , , unit] of RANGES){ $(`#${id}`).value = set[id]; $(`#${id}Out`).textContent = set[id] + unit; }
+}
+function renderField(){ $('#field').style.display = state.fieldOpen ? '' : 'none'; $('#fieldSign').textContent = state.fieldOpen ? '–' : '+'; }
+$('#fieldHead').addEventListener('click', () => { state.fieldOpen = !state.fieldOpen; renderField(); save(); });
+$('#colour').addEventListener('change', e => { set.colour = e.target.value; buildStems(); restyle([0, 0, 0], 300); save(); });
+$('#tint').addEventListener('input', e => { set.tint = e.target.value; tintRGB = hexRGB(set.tint); set.colour = 'tint'; buildStems(); syncSettings(); restyle([0, 0, 0], 0); save(); });
+$('#resetView').addEventListener('click', resetView);
+$('#reset').addEventListener('click', () => { Object.assign(set, DEFAULTS); tintRGB = hexRGB(set.tint); applyGlide(); buildStems(); syncSettings(); restyle([0, 0, 0], 300); save(); });
+
+/* ---------- arrangement dock ---------- */
+function renderDock(){
+  const box = $('#dock'); box.innerHTML = '';
+  for (const [name, key] of DOCK){
+    const el = document.createElement('div');
+    el.className = name === state.layout || (name === 'planar' && isPlanar(state.layout)) ? 'on' : '';
+    el.title = key;
+    el.textContent = name;
+    el.addEventListener('click', () => setLayout(name));
+    box.append(el);
+  }
+}
+
+/* ---------- right panel: note inspector ---------- */
+let trail = [], cursor = -1;
+function linkify(s){ return esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
+function renderNav(){
+  $('#back').classList.toggle('off', cursor <= 0);
+  $('#fwd').classList.toggle('off', cursor >= trail.length - 1);
+}
+function step(d){
+  const dest = cursor + d;
+  if (dest < 0 || dest >= trail.length) return;
+  cursor = dest; openNote(trail[cursor], true, false);
+}
+$('#back').addEventListener('click', () => step(-1));
+$('#fwd').addEventListener('click', () => step(1));
+
+// A heading-style title ("Guidelines:") says little, so the list shows the start of its text after it.
+function relText(n){
+  const t = n.t.trim(), b = (n.b || '').trim();
+  if (t.length >= 40 || !b.startsWith(t)) return esc(t);
+  const rest = b.slice(t.length).replace(/[•\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return rest ? `${esc(t)} <span class="more">${esc(rest)}</span>` : esc(t);
+}
+function searchFor(word){ search.value = word; state.search = word; restyle([0, 0, 0], 260); save(); }
+
+// Select a note: it lights up, its related notes glow, the camera flies to it and the panel shows it.
+function openNote(i, fly = true, record = true){
+  state.open = i;
+  if (i < 0){ restyle(); save();   // the panel keeps showing the last note
+    if (fly) state.layout === 'globe' ? globeView() : flyTo([0, 0, 0], fitDist(LAYOUTS[state.layout], RIGHT_W)); return; }
+  showNote(i, record);
+  restyle([pos[i*3], pos[i*3+1], pos[i*3+2]], 700); save();
+  if (fly) state.layout === 'globe' ? globeView() : flyTo(scaledAt(pos, i), noteDist());
+}
+
+// Only fill the panel.
+let panelNote = -1;
+function showNote(i, record = true){
+  panelNote = i;
+  if (record && trail[cursor] !== i){ trail.splice(cursor + 1); trail.push(i); if (trail.length > 150) trail.shift(); cursor = trail.length - 1; }
+  renderNav();
+  const n = NOTES[i], title = n.t.trim(), body = (n.b || '').trim();
+  const text = body === title ? '' : body.startsWith(title + '\n') ? body.slice(title.length).trim() : body;
+  $('#note').innerHTML = `<div class="meta"><span class="sw" style="background:${catHex(n.c)}"></span>${esc(CATS[n.c])} · ${n.d}${n.f ? ' · ★' : ''}</div>
+    <div class="heading${title.length > 90 ? ' long' : ''}">${esc(title)}</div>
+    ${text ? `<div class="body">${linkify(text)}</div>` : ''}
+    ${n.k.length ? `<div class="chips">${n.k.map(k => `<span class="chip" data-k="${esc(k)}"># ${esc(k)}</span>`).join('')}</div>` : ''}`;
+  $('#note').querySelectorAll('.chip').forEach(el => el.addEventListener('click', () => searchFor(el.dataset.k)));
+  const rel = n.r.filter(j => NOTES[j] && j !== i);
+  $('#relN').textContent = String(rel.length).padStart(2, '0');
+  $('#rel').innerHTML = '';
+  rel.forEach((j, k) => {
+    const el = document.createElement('div'); el.className = 'rel';
+    el.innerHTML = `<span class="o">${String(k + 1).padStart(2, '0')}</span><span class="t">${relText(NOTES[j])}</span>`;
+    el.addEventListener('click', () => openNote(j));
+    $('#rel').append(el);
+  });
+  $('#insp').scrollTop = 0; $('#relBox').scrollTop = 0;
+}
+
+function updateReadout(m){
+  const parts = [LAYOUT_NAME[state.layout] || state.layout];
+  let a = 0, b = 0; for (let i = 0; i < N; i++){ if (lit[i] & 1) a++; if (lit[i] & 2) b++; }
+  const names = s => [...s].map(k => k === 'fav' ? 'Favourites' : CATS[k]).join(' + ');
+  if (state.selA.size || (m && !state.selB.size)) parts.push(`<span class="a">${esc(state.selA.size ? names(state.selA) : 'Search')} ${fmt(a)}</span>`);
+  if (state.selB.size) parts.push(`<span class="b">${esc(names(state.selB))} ${fmt(b)}</span>`);
+  if (state.arc >= 0) parts.push(`<span class="a">${esc(ARCS[state.arc].t)}</span>`);
+  $('#readout').innerHTML = parts.join(' &nbsp;·&nbsp; ');
+}
+$('#built').textContent = `DATA ${D.built}`;
+
+const search = $('#search');
+search.value = state.search;
+search.addEventListener('input', () => { state.search = search.value; restyle([0, 0, 0], 260); save(); });
+
+/* ---------- floating labels (towers and meaning) ---------- */
+const tagEls = {};
+for (const [name, L] of Object.entries(LAYOUTS)){
+  tagEls[name] = L.tags.map(t => { const el = document.createElement('div'); el.className = 'tag3d'; el.innerHTML = t.html; document.body.append(el); return { el, p: new THREE.Vector3().fromArray(t.p) }; });
+}
+function showTags(){ for (const [name, list] of Object.entries(tagEls)) for (const t of list) t.el.dataset.on = name === state.layout ? 1 : 0; }
+
+/* ---------- globe names ---------- */
+// The category names, the group names, and the titles that are showing right now.
+const makeTag = (kind, i, html, p) => { const el = document.createElement('div'); el.className = 'gtag ' + kind; el.innerHTML = html; document.body.append(el);
+  return { el, kind, i, p, on: false, side: 1, shown: false, w: 0, h: 0 }; };
+const hubTags = HUB_LIST.map(h => makeTag('cat', h.c, `${esc(CATS[h.c])} <span class="n">${fmt(catCount[h.c])}</span>`, h.p));
+const arcTags = ARCS.map((a, i) => makeTag('arc', i, esc(a.t), a.node));
+let titleTags = [], titleKey = '';
+function showGlobeTags(){
+  const on = state.layout === 'globe';
+  for (const t of hubTags){ t.on = on; t.pick = hubPick(t.i); t.el.classList.toggle('on', t.pick === 1 && state.arc < 0 && state.open < 0); }
+  for (const t of arcTags){ t.on = on && arcPick(t.i) === 1 && state.open < 0; t.el.classList.toggle('on', state.arc === t.i); }
+  const ids = !on ? [] : state.open >= 0 ? [state.open, ...related(state.open)] : state.arc >= 0 ? ARCS[state.arc].ids.filter(i => lit[i]) : [];
+  const key = ids.join();
+  if (key !== titleKey){
+    titleKey = key;
+    for (const t of titleTags){ t.el.style.opacity = 0; setTimeout(() => t.el.remove(), 320); }
+    titleTags = ids.map(i => Object.assign(makeTag('note', i, esc(NOTES[i].t.trim()), Array.from(LAYOUTS.globe.pos.subarray(i * 3, i * 3 + 3))), { on: true }));
+    titleTags.forEach(t => t.el.classList.toggle('on', t.i === state.open));
+  }
+  sizeTags();
+}
+// Widths are read only when the names or the font size change, not every frame.
+function sizeTags(){ for (const t of [...hubTags, ...arcTags, ...titleTags]){ t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; } }
+function placeGlobeTags(e, W, H, focus, R){
+  const ready = state.layout === 'globe' && pT0 < 0, cx = W / 2 + offset, placed = [];
+  // First in the list wins where two names would overlap.
+  const list = [...titleTags.filter(t => t.i === state.open), ...arcTags.filter(t => t.i === state.arc), ...hubTags.filter(t => t.pick === 1 && state.arc < 0),
+    ...titleTags.filter(t => t.i !== state.open), ...arcTags.filter(t => t.i !== state.arc), ...hubTags.filter(t => t.pick !== 1 || state.arc >= 0).sort((a, b) => a.depth - b.depth)];
+  for (const t of list){
+    let show = ready && t.on;
+    if (show){
+      const head = t.kind === 'arc' && t.i === state.arc && state.open < 0 && titleTags[0], p = head ? head.p : t.p;   // the picked group's name heads its list of titles
+      const x = p[0] * S, y = p[1] * S, z = p[2] * S, w = e[3]*x + e[7]*y + e[11]*z + e[15];
+      const px = ((e[0]*x + e[4]*y + e[8]*z + e[12]) / w + 1) / 2 * W, py = (1 - (e[1]*x + e[5]*y + e[9]*z + e[13]) / w) / 2 * H - (head ? t.h * 1.5 : 0);
+      t.depth = w; show = w > 0;
+      if (Math.abs(px - cx) > 14) t.side = px > cx ? 1 : -1;
+      const gap = t.kind === 'cat' ? 13 : 10;
+      if (px + gap + t.w > W - RIGHT_W - 6) t.side = -1; else if (px - gap - t.w < LEFT_W + 6) t.side = 1;   // never under a side panel
+      t.x = t.side > 0 ? px + gap : px - gap - t.w; t.y = py - t.h / 2;
+      const free = () => !placed.some(q => t.x < q.x + q.w + 8 && q.x < t.x + t.w + 8 && t.y < q.y + q.h - 2 && q.y < t.y + t.h - 2);
+      if (show && !free()){   // a group name may step up or down a line to stay visible, other names give way
+        const y0 = t.y; show = false;
+        if (t.kind === 'arc') for (const d of [-.7, .7, -1.4, 1.4]){ t.y = y0 + d * t.h; if (free()){ show = true; break; } }
+      }
+      if (show){
+        placed.push(t);
+        t.el.style.transform = `translate(${t.x.toFixed(1)}px, ${t.y.toFixed(1)}px)`;
+        const back = clamp01((w - focus) / R);   // names on the far side sink back
+        t.el.style.opacity = (t.pick === -1 ? .4 : 1) * (1 - .65 * back) * set.fontVis / 100;
+      }
+    }
+    if (!show && t.shown) t.el.style.opacity = 0;
+    t.shown = show;
+    t.el.classList.toggle('hot', show && (t.kind === 'note' ? t.i === hovered : hit === t));
+  }
+}
+// What is under the pointer: a name, else a category or group dot.
+function globeHit(){
+  if (set.fontVis > 0) for (const t of [...titleTags, ...arcTags, ...hubTags])
+    if (t.shown && mx >= t.x - 4 && mx <= t.x + t.w + 4 && my >= t.y && my <= t.y + t.h) return t;
+  let best = null, near = Infinity;
+  for (let k = 0; k < KN; k++){
+    const d = Math.hypot(knot.sx[k] - mx, knot.sy[k] - my);
+    if (knot.sw[k] > 0 && d < (k < HN ? 14 : 10) && knot.sw[k] < near){ near = knot.sw[k]; best = k < HN ? hubTags[k] : arcTags[k - HN]; }
+  }
+  return best;
+}
+
+/* ---------- mouse ---------- */
+let mx = -1e4, my = -1e4, mouseIn = false, dragging = false, downAt = null, hovered = -1;
+const hoverEl = $('#hover');
+renderer.domElement.addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; mouseIn = true; });
+renderer.domElement.addEventListener('pointerleave', () => { mouseIn = false; });
+// The orbit control treats every press as a drag, which clears the hover while the button is down,
+// so remember the dot that was under the pointer when the press started.
+let downDot = -1, downHit = null, hit = null;   // hit = the category or group under the pointer
+renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; downDot = hovered; downHit = hit; }, { capture: true });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 5 && e.button === 0){
+    if (downHit) downHit.kind === 'cat' ? pick(String(downHit.i), e.shiftKey) : pickArc(downHit.i);
+    else if (downDot >= 0) openNote(downDot);
+  }
+  downAt = null; downDot = -1; downHit = null;
+});
+
+/* ---------- keys ---------- */
+let lastDigit = '';   // pressed once: the same digit again picks its double (1, then 11)
+addEventListener('pointerdown', () => { lastDigit = ''; }, true);
+addEventListener('keydown', e => {
+  if (e.target === search){
+    if (e.key === 'Escape'){ if (search.value){ search.value = ''; state.search = ''; restyle([0, 0, 0], 260); save(); } else search.blur(); e.preventDefault(); }
+    return;
+  }
+  if ((e.target.tagName === 'INPUT' && e.target.type !== 'range') || e.target.tagName === 'SELECT') return;   // a slider keeps its arrow keys, letters still work
+  if (e.ctrlKey && e.key.toLowerCase() === 'f' || e.key === '/'){ search.focus(); search.select(); e.preventDefault(); return; }
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  const digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
+  if (digit){
+    if (e.repeat) return;
+    const doubled = lastDigit === digit[1] + e.shiftKey, find = k => CATS.findIndex(c => catKey[c] === k);
+    lastDigit = doubled ? '' : digit[1] + e.shiftKey;
+    const c = find(doubled ? digit[1].repeat(2) : digit[1]);
+    if (c < 0) return;
+    if (doubled && e.shiftKey) state.selB.delete(find(digit[1]));   // the first press only led up to this one
+    pick(String(c), e.shiftKey); return;
+  }
+  if (e.key !== 'Shift') lastDigit = '';
+  const k = e.key.toLowerCase();
+  if (k === 'f'){ pick('fav', e.shiftKey); return; }
+  if (k === 'r'){ resetView(); return; }
+  if (e.key === '['){ step(-1); return; }
+  if (e.key === ']'){ step(1); return; }
+  for (const [name, key] of DOCK) if (k === key.toLowerCase()){ setLayout(name); return; }
+  if (e.key === 'Escape'){
+    if (state.open >= 0) openNote(-1);
+    else if (state.arc >= 0) pickArc(state.arc);
+    else if (state.selA.size || state.selB.size){ state.selA.clear(); state.selB.clear(); renderRows(); restyle(); save(); }
+    else if (state.search){ search.value = ''; state.search = ''; restyle([0, 0, 0], 260); save(); }
+  }
+});
+
+/* ---------- sizing ---------- */
+function resize(){
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  uniforms.uPx.value = innerHeight * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  renderer.getDrawingBufferSize(lineUniforms.uRes.value); lineUniforms.uPr.value = renderer.getPixelRatio();
+}
+addEventListener('resize', resize); resize();
+
+/* ---------- every frame ---------- */
+const hv = new Float32Array(N), hvel = new Float32Array(N);   // hover spring per dot
+const pm = new THREE.Matrix4(), toCam = new THREE.Vector3(), tagV = new THREE.Vector3();
+const sx = new Float32Array(N), sy = new Float32Array(N), sw = new Float32Array(N);
+const dockEl = $('#dock');
+let last = performance.now(), dotScale = LAYOUTS[state.layout].dot, S = spacingNow(), dockX = -1;
+
+// Globe stems, lines to notes, category and group dots: fade in once the notes have landed.
+function drawGlobe(e, W, H, dt, focus, R){
+  const on = state.layout === 'globe' && pT0 < 0 ? 1 : 0, ease = r => Math.min(1, dt * r * set.speed / 100);
+  globeFade += (on - globeFade) * ease(on ? 2.5 : 8);
+  globeGroup.visible = knots.visible = globeFade > 0.005;
+  if (!globeGroup.visible) return;
+  lineUniforms.uMid.value = focus; lineUniforms.uR.value = R;
+  globeGroup.scale.setScalar(S);
+  const v1 = set.vis1 / 100, v2 = set.vis2 / 100;
+
+  stems.material.uniforms.uFade.value = stems.material.uniforms.uGrow.value = globeFade;
+  const A = stems.geometry.attributes.aA, per = (STEM_SEG + 1) * 2;
+  for (let a = 0; a < ARCS.length; a++){
+    const p = arcPick(a), sibling = state.arc >= 0 && p !== 1 && ARCS[a].c === ARCS[state.arc].c;
+    const want = p === 1 ? (state.open >= 0 ? .3 : .9) * v1 : sibling ? .5 * v2 : p === -1 || state.open >= 0 ? .2 * v2 : .26 * v1;
+    stemNow[a] += (want - stemNow[a]) * ease(6);
+    A.array.fill(stemNow[a], a * per, (a + 1) * per);
+  }
+  A.needsUpdate = true;
+
+  for (const l of noteLines){
+    const u = l.material.uniforms;
+    l.userData.grow += (1 - l.userData.grow) * ease(4); u.uGrow.value = l.userData.grow;
+    u.uFade.value += (l.userData.on * globeFade * v1 - u.uFade.value) * ease(l.userData.on ? 6 : 9);
+  }
+  const gone = noteLines.filter(l => !l.userData.on && l.material.uniforms.uFade.value < .01);
+  for (const l of gone){ globeGroup.remove(l); l.geometry.dispose(); l.material.dispose(); }
+  if (gone.length) noteLines = noteLines.filter(l => !gone.includes(l));
+
+  for (let k = 0; k < KN; k++){
+    const p = knotAt(k), hub = k < HN, st = hub ? hubPick(knotCat(k)) : arcPick(k - HN), over = hit === (hub ? hubTags[k] : arcTags[k - HN]);
+    const x = p[0] * S, y = p[1] * S, z = p[2] * S, w = e[3]*x + e[7]*y + e[11]*z + e[15];
+    knot.pos.set([x, y, z], k * 3); knot.col.set(mix(baseRGB(knotCat(k)), WHITE, over ? .8 : st === 1 ? .55 : .25), k * 3);
+    const alpha = globeFade * (over ? 1 : st === -1 ? Math.max(.15, v2) : v1), size = (hub ? .42 : .2) * (st === 1 ? 1.2 : 1) * (over ? 1.3 : 1) * set.size / 100;
+    knot.alp[k] += (alpha - knot.alp[k]) * ease(10); knot.siz[k] += (size - knot.siz[k]) * ease(10);
+    knot.sw[k] = w; knot.sx[k] = ((e[0]*x + e[4]*y + e[8]*z + e[12]) / w + 1) / 2 * W; knot.sy[k] = (1 - (e[1]*x + e[5]*y + e[9]*z + e[13]) / w) / 2 * H;
+  }
+  for (const n of ['position', 'aColor', 'aAlpha', 'aSize']) knotGeo.attributes[n].needsUpdate = true;
+}
+
+function frame(now){
+  const dt = Math.min((now - last) / 1000, 1 / 20); last = now;
+
+  if (flight){
+    const t = easeInOut(clamp01((now - flight.t0) / flight.dur));
+    controls.target.lerpVectors(flight.fromT, flight.toT, t);
+    if (flight.to){
+      const a = flight.from, b = flight.to;
+      orb.set(a.radius + (b.radius - a.radius) * t, a.phi + (b.phi - a.phi) * t, a.theta + (b.theta - a.theta) * t);
+      camera.position.copy(controls.target).add(orbV.setFromSpherical(orb));
+    } else camera.position.lerpVectors(flight.fromP, flight.toP, t);
+    if (t >= 1){ flight = null; save(); }
+  }
+  controls.update();
+  dotScale += (LAYOUTS[state.layout].dot - dotScale) * Math.min(1, dt * 3);
+  S += (spacingNow() - S) * Math.min(1, dt * 8);
+
+  // scene sits centred in the space between the two panels; the dock follows
+  const want = (LEFT_W - $('#right').offsetWidth) / 2;
+  offset += (want - offset) * Math.min(1, dt * 10);
+  camera.setViewOffset(innerWidth, innerHeight, -offset, 0, innerWidth, innerHeight);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  const dx0 = Math.round(innerWidth / 2 + offset);
+  if (dx0 !== dockX){ dockX = dx0; dockEl.style.left = dx0 + 'px'; }
+
+  // layout move
+  if (pT0 >= 0){
+    const to = LAYOUTS[state.layout].pos; let done = true;
+    for (let i = 0; i < N; i++){
+      const t = clamp01((now - pT0 - pDelay[i]) / P_DUR); if (t < 1) done = false;
+      const e = easeInOut(t), k = i * 3;
+      pos[k] = pFrom[k] + (to[k] - pFrom[k]) * e; pos[k+1] = pFrom[k+1] + (to[k+1] - pFrom[k+1]) * e; pos[k+2] = pFrom[k+2] + (to[k+2] - pFrom[k+2]) * e;
+    }
+    if (done) pT0 = -1;
+  }
+
+  // project every dot to the screen
+  pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  const e = pm.elements, W = innerWidth, H = innerHeight;
+  for (let i = 0; i < N; i++){
+    const x = pos[i*3] * S, y = pos[i*3+1] * S, z = pos[i*3+2] * S;
+    const w = e[3]*x + e[7]*y + e[11]*z + e[15];
+    sw[i] = w;
+    sx[i] = ((e[0]*x + e[4]*y + e[8]*z + e[12]) / w + 1) / 2 * W;
+    sy[i] = (1 - (e[1]*x + e[5]*y + e[9]*z + e[13]) / w) / 2 * H;
+  }
+
+  // the dot under the mouse (front-most within reach; only lit dots while a filter is on)
+  const filtering = state.selA.size || state.selB.size || state.search;
+  hovered = -1;
+  if (mouseIn && !dragging){
+    let best = Infinity;
+    for (let i = 0; i < N; i++){
+      if (sw[i] <= 0 || (filtering && !lit[i] && i !== state.open)) continue;
+      const d = Math.hypot(sx[i] - mx, sy[i] - my);
+      if (d < 13 && sw[i] < best){ best = sw[i]; hovered = i; }
+    }
+  }
+  // on the globe, names and the category and group dots come before the notes behind them
+  hit = null;
+  if (state.layout === 'globe' && pT0 < 0 && mouseIn && !dragging){
+    const t = globeHit();
+    if (t && t.kind === 'note') hovered = t.i; else if (t){ hit = t; hovered = -1; }
+  }
+  renderer.domElement.style.cursor = hovered >= 0 || hit ? 'pointer' : '';
+  const named = hit ? hit.shown : hovered >= 0 && titleTags.some(t => t.i === hovered && t.shown);   // its name is already on screen
+  if ((hovered >= 0 || hit) && !named){
+    const k = !hit ? -1 : hit.kind === 'cat' ? hubTags.indexOf(hit) : HN + hit.i, hx = hit ? knot.sx[k] : sx[hovered], hy = hit ? knot.sy[k] : sy[hovered];
+    hoverEl.textContent = hit ? hit.el.textContent : NOTES[hovered].t;
+    const flip = hx + 380 > W - $('#right').offsetWidth;
+    hoverEl.style.transform = `translate(${flip ? hx - 14 : hx + 14}px, ${hy - 11}px) translateX(${flip ? '-100%' : '0'})`;
+    hoverEl.style.opacity = 1;
+  } else hoverEl.style.opacity = 0;
+
+  // hover ripple: dots near the mouse brighten, swell and pop forward on a springy bounce,
+  // fading out with distance from the pointer
+  const reach = set.reach, R2 = reach * reach, focus = camera.position.distanceTo(controls.target);
+  const R = LAYOUTS[state.layout].radius * S;
+  toCam.copy(camera.position).sub(controls.target).normalize();
+  const fx = toCam.x, fy = toCam.y, fz = toCam.z;
+  for (let i = 0; i < N; i++){
+    let f = 0;
+    if (mouseIn && reach >= 1 && sw[i] > 0){
+      const dx = sx[i] - mx, dy = sy[i] - my, d2 = dx*dx + dy*dy;
+      if (d2 < R2 * 6){
+        f = Math.exp(-d2 / R2);
+        f *= 1 - 0.65 * clamp01(Math.abs(sw[i] - focus) / (R * 1.4)); // far, blurred dots react less
+        if (filtering && !lit[i]) f *= 0.35;
+      }
+    }
+    hvel[i] += ((f - hv[i]) * 170 - hvel[i] * 13) * dt;
+    hv[i] += hvel[i] * dt;
+  }
+
+  // colours, sizes and the restyle wave
+  const sizeK = dotScale * set.size / 100;
+  for (let i = 0; i < N; i++){
+    const k = i * 5, t = easeOut(clamp01((now - vStart[i]) / 320));
+    for (let j = 0; j < 5; j++) cur[k + j] = vFrom[k + j] + (vTo[k + j] - vFrom[k + j]) * t;
+    const h = Math.max(-0.2, Math.min(hv[i], 1.3)), hc = clamp01(h) * 0.6;
+    col[i*3]   = cur[k]   + (HOVER_C[0] - cur[k])   * hc;
+    col[i*3+1] = cur[k+1] + (HOVER_C[1] - cur[k+1]) * hc;
+    col[i*3+2] = cur[k+2] + (HOVER_C[2] - cur[k+2]) * hc;
+    alp[i] = Math.min(1, cur[k+3] + clamp01(h) * 0.45);
+    siz[i] = cur[k+4] * sizeK * (1 + h * 0.55) * (i === hovered ? 1.35 : 1);
+    const pop = h * 0.32;
+    shown[i*3] = pos[i*3] * S + fx * pop; shown[i*3+1] = pos[i*3+1] * S + fy * pop; shown[i*3+2] = pos[i*3+2] * S + fz * pop;
+  }
+  for (const n of ['position', 'aColor', 'aAlpha', 'aSize']) geo.attributes[n].needsUpdate = true;
+
+  // planar sheet outlines
+  for (const [name, g] of Object.entries(sheetGroups)){
+    const on = state.layout === name && pT0 < 0 ? 1 : 0;
+    g.userData.fade += (on - g.userData.fade) * Math.min(1, dt * (on ? 2.5 : 8) * set.speed / 100);
+    g.visible = g.userData.fade > 0.005;
+    if (!g.visible) continue;
+    g.scale.setScalar(S);
+    for (const o of g.children){
+      const c = o.userData.c, rgb = baseRGB(c);
+      o.material.color.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
+      o.material.opacity = g.userData.fade * sheetStrength(c) * (o.isMesh ? 0.03 : 0.35);
+    }
+  }
+
+  drawGlobe(e, W, H, dt, focus, R);
+
+  // depth of field: the front of the shape is sharp; an opened note is sharp itself
+  const globeOn = state.layout === 'globe';
+  uniforms.uFocus.value = globeOn ? focus - R * 0.75 : state.open >= 0 ? focus : focus - R * 0.45;
+  uniforms.uDof.value = globeOn ? R * 1.7 : state.open >= 0 ? R * 0.8 : R * 1.15;
+  uniforms.uDrift.value += ((set.colour === 'tint' ? 0.7 : 0.2) - uniforms.uDrift.value) * Math.min(1, dt * 4);
+
+  // floating labels
+  const fontK = set.font / 100;
+  if (fontK !== shownFontK){ shownFontK = fontK; document.documentElement.style.setProperty('--font', fontK); sizeTags(); }
+  for (const [name, list] of Object.entries(tagEls)){
+    const on = name === state.layout && pT0 < 0, placed = [];
+    for (const t of list){
+      tagV.copy(t.p).multiplyScalar(S);
+      const w = e[3]*tagV.x + e[7]*tagV.y + e[11]*tagV.z + e[15];
+      if (!on || w <= 0){ t.el.style.opacity = 0; continue; }
+      tagV.applyMatrix4(pm);
+      const lx = (tagV.x + 1) / 2 * W, ly = (1 - tagV.y) / 2 * H;
+      if (placed.some(q => Math.abs(q[0] - lx) < 130 * fontK && Math.abs(q[1] - ly) < 18 * fontK)){ t.el.style.opacity = 0; continue; }
+      placed.push([lx, ly]);
+      t.el.style.transform = `translate(${lx}px, ${ly}px) translate(-50%, -50%)`;
+      t.el.style.opacity = (name === 'meaning' ? (1 - 0.35 * clamp01(Math.abs(w - focus) / (R * 1.4))) : 1) * set.fontVis / 100;
+    }
+  }
+
+  placeGlobeTags(e, W, H, focus, R);
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+let offset = 0, shownFontK = -1;
+
+/* ---------- start ---------- */
+for (let i = 0; i < N; i++){ const k = i * 5; cur[k] = 0.05; cur[k+1] = 0.15; cur[k+2] = 0.35; cur[k+3] = 0; cur[k+4] = baseSize[i]; }
+renderDock(); renderRows(); showTags(); syncSettings(); renderField(); renderNav();
+restyle([0, 0, 0], 900);
+// The panel is never empty: with nothing selected it shows the last note it showed, or a random favourite.
+if (state.open >= 0) openNote(state.open, false);
+else {
+  let p = saved.panel ? NOTES.findIndex(n => n.i === saved.panel) : -1;
+  if (p < 0){ const favs = NOTES.map((n, i) => n.f ? i : -1).filter(i => i >= 0); p = favs.length ? favs[Math.floor(Math.random() * favs.length)] : 0; }
+  showNote(p);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

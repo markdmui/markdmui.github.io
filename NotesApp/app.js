@@ -74,6 +74,7 @@ async function lock() {
   if (box.some(i => !i.sent)) { tell('Not locked: ' + unsentText() + '. Connect, then lock.'); return; }
   quiet = true; remember = false;
   for (const k of ['remember', 'box', 'draft', 'cur']) localStorage.removeItem(KEY + k);
+  localStorage.removeItem('noteCloud4.v1');
   await db('readwrite', s => s.clear()).catch(() => {});
   location.reload();
 }
@@ -133,14 +134,39 @@ function build() {
   if (fieldView.open) renderNoteField();
 }
 function setFile(data) {
-  raw = data.notes.map(n => ({ kw: [], mod: 0, ...n, cat: n.cat === 'Technology' ? 'Software' : n.cat })); MAILBOX = data.mailbox ?? null; stamp = data.at;
+  cloud = data.cloud ?? null; raw = data.notes.map(n => ({ kw: [], mod: 0, ...n, cat: n.cat === 'Technology' ? 'Software' : n.cat })); MAILBOX = data.mailbox ?? null; stamp = data.at;
 }
 
 const fieldView = $('#fieldView'), fieldFrame = $('#fieldFrame'), fieldMessage = $('#fieldMessage');
 let fieldWorker = null, fieldData = null, fieldRevision = '';
 const fieldLink = new URL(location.href);
+// Both maps open in the same frame. The cloud adds the places, links and groups worked out on the desktop.
+const MAPS = {
+  'note-field': { name: 'Note Field', page: 'note-field-3.html?embedded=1&header=2' },
+  'note-cloud': { name: "Claude's Note Cloud", page: 'note-cloud.html?embedded=1' },
+};
+let mapView = 'note-field', cloud = null;
+function cloudData(base) {
+  const at = new Map(cloud.ids.map((id, i) => [id, i])), here = new Map(base.notes.map((n, i) => [n.i, i]));
+  const now = list => list.map(j => here.get(cloud.ids[j])).filter(j => j !== undefined);
+  const notes = base.notes.map(n => {
+    const k = at.get(n.i);
+    return { ...n, n: n.b.length, d: byKey.get(n.i)?.date ?? '', m: k === undefined ? null : cloud.m[k], r: k === undefined ? n.r : now(cloud.r[k]) };
+  });
+  // A note newer than the last desktop map sits among the notes it shares words with.
+  const placed = notes.map(n => n.m);
+  notes.forEach(n => {
+    if (n.m) return;
+    const near = n.r.map(j => placed[j]).filter(Boolean);
+    n.m = [0, 1, 2].map(a => near.reduce((s, p) => s + p[a], 0) / (near.length || 1));
+  });
+  return {
+    built: cloud.built, cats: base.cats, labels: cloud.labels, notes,
+    groups: cloud.groups.map(g => ({ c: base.cats.indexOf(g.c), t: g.t, ids: now(g.ids).map(j => notes[j].i) })),
+  };
+}
 function setFieldLink(open) {
-  if (open) fieldLink.searchParams.set('view', 'note-field');
+  if (open) fieldLink.searchParams.set('view', mapView);
   else fieldLink.searchParams.delete('view');
   history.replaceState(history.state, '', fieldLink);
 }
@@ -150,6 +176,11 @@ function renderNoteField() {
   if (fieldRevision === revision && (fieldWorker || fieldFrame.hasAttribute('src'))) return;
   fieldWorker?.terminate();
   fieldRevision = revision;
+  if (mapView === 'note-cloud' && !cloud) {
+    fieldRevision = '';
+    fieldMessage.textContent = 'The cloud arrives with the next notes update.';
+    return;
+  }
   fieldMessage.textContent = 'Building map…';
   const worker = new Worker('note-field-graph.js');
   fieldWorker = worker;
@@ -157,8 +188,8 @@ function renderNoteField() {
     if (fieldWorker !== worker) return;
     worker.terminate();
     fieldWorker = null;
-    fieldData = event.data;
-    fieldFrame.src = 'note-field-3.html?embedded=1&header=2&v=' + encodeURIComponent(stamp);
+    fieldData = mapView === 'note-cloud' ? cloudData(event.data) : event.data;
+    fieldFrame.src = MAPS[mapView].page + '&v=' + encodeURIComponent(stamp);
   };
   worker.onerror = () => {
     if (fieldWorker !== worker) return;
@@ -166,7 +197,7 @@ function renderNoteField() {
     fieldWorker = null;
     fieldRevision = '';
     fieldFrame.hidden = true;
-    fieldMessage.textContent = 'The map could not be built. Open Note Field again to retry.';
+    fieldMessage.textContent = 'The map could not be built. Open ' + MAPS[mapView].name + ' again to retry.';
   };
   // Use the same saved notes and pending changes as the list. Keep mailbox data out of the worker.
   const notes = all.map(({ key, title, body, cat, kw, fav, mod }) => ({ key, title, body, cat, kw, fav, mod }));
@@ -177,7 +208,7 @@ fieldFrame.addEventListener('load', () => {
   const actions = fieldFrame.contentDocument?.querySelector('.topactions');
   if (!actions) {
     fieldFrame.hidden = true;
-    fieldMessage.textContent = 'The map could not be loaded. Open Note Field again to retry.';
+    fieldMessage.textContent = 'The map could not be loaded. Open ' + MAPS[mapView].name + ' again to retry.';
     return;
   }
   const back = fieldFrame.contentDocument.createElement('a');
@@ -194,16 +225,18 @@ fieldFrame.addEventListener('load', () => {
   };
   actions.prepend(back);
   fieldFrame.hidden = false;
-  fieldFrame.contentWindow.postMessage({ type: 'notes-field', data: fieldData }, location.origin);
+  fieldFrame.contentWindow.postMessage({ type: 'notes-field', data: fieldData, keep: remember }, location.origin);
+  fieldFrame.contentWindow.focus();
 });
 
-async function openNoteField() {
+async function openNoteField(view) {
   if (!started || fieldView.open || editing && !await leaveEdit()) return;
+  mapView = view; fieldView.ariaLabel = fieldFrame.title = MAPS[view].name;
   fieldView.showModal();
   setFieldLink(true);
   renderNoteField();
 }
-$('#fieldBtn').onclick = openNoteField;
+$('#fieldBtn').onclick = () => openNoteField('note-field');
 $('#closeField').onclick = () => fieldView.close();
 fieldView.addEventListener('close', () => {
   fieldWorker?.terminate();
@@ -637,7 +670,8 @@ async function start(data) {
   refresh(); reveal();
   const draft = remember && load('draft', null);
   if (draft && (!draft.key || byKey.has(draft.key))) startEdit(draft.key ? byKey.get(draft.key) : null, draft);
-  if (fieldLink.searchParams.get('view') === 'note-field' && !editing) await openNoteField();
+  const view = fieldLink.searchParams.get('view');
+  if (Object.hasOwn(MAPS, view) && !editing) await openNoteField(view);
   last = Date.now(); await send(); if (await checkMailbox()) redraw(); else status();
 }
 // New notes never disturb an open editor: the screen is redrawn when editing ends.
