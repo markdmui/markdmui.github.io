@@ -130,10 +130,10 @@ function build() {
   master = [...all].sort((a, b) => a.masterOrd - b.masterOrd);
   if (cur) cur = byKey.get(cur.key) ?? null;
   if (pair) { pair = pair.map(n => byKey.get(n.key)); if (pair.includes(undefined)) pair = null; }
+  if (fieldView.open) renderNoteField();
 }
 function setFile(data) {
   raw = data.notes.map(n => ({ kw: [], mod: 0, ...n, cat: n.cat === 'Technology' ? 'Software' : n.cat })); MAILBOX = data.mailbox ?? null; stamp = data.at;
-  if (fieldView.open) renderNoteField();
 }
 
 const fieldView = $('#fieldView'), fieldFrame = $('#fieldFrame'), fieldMessage = $('#fieldMessage');
@@ -146,7 +146,7 @@ function setFieldLink(open) {
 }
 
 function renderNoteField() {
-  const revision = String(stamp);
+  const revision = stamp + ':' + box.map(i => i.id).join(',');
   if (fieldRevision === revision && (fieldWorker || fieldFrame.hasAttribute('src'))) return;
   fieldWorker?.terminate();
   fieldRevision = revision;
@@ -160,7 +160,7 @@ function renderNoteField() {
     fieldData = event.data;
     fieldMessage.textContent = stamp ? 'Notes updated ' + new Date(stamp).toLocaleString() : '';
     fieldFrame.hidden = false;
-    fieldFrame.src = 'note-field-3.html?embedded=1&v=' + encodeURIComponent(revision);
+    fieldFrame.src = 'note-field-3.html?embedded=1&v=' + encodeURIComponent(stamp);
   };
   worker.onerror = () => {
     if (fieldWorker !== worker) return;
@@ -169,7 +169,9 @@ function renderNoteField() {
     fieldRevision = '';
     fieldMessage.textContent = 'The map could not be built. Open Note Field again to retry.';
   };
-  worker.postMessage({ notes: raw, cats: CATS });
+  // Use the same saved notes and pending changes as the list. Keep mailbox data out of the worker.
+  const notes = all.map(({ key, title, body, cat, kw, fav, mod }) => ({ key, title, body, cat, kw, fav, mod }));
+  worker.postMessage({ notes, cats: CATS });
 }
 fieldFrame.addEventListener('load', () => {
   if (!fieldView.open || !fieldData || !fieldFrame.hasAttribute('src')) return;

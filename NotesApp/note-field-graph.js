@@ -34,6 +34,8 @@ function direction(term) {
 }
 
 function makeGraph(notes, cats) {
+  const index = new Map(cats.map((name, i) => [name, i]));
+  const category = notes.map(n => index.get(n.cat === 'Technology' ? 'Software' : n.cat) ?? index.get('Uncategorised'));
   const counts = notes.map(countTerms), frequency = new Map(), terms = new Map();
   for (const row of counts) {
     for (const word of row.keys()) frequency.set(word, (frequency.get(word) || 0) + 1);
@@ -80,14 +82,23 @@ function makeGraph(notes, cats) {
   });
 
   return notes.map((n, i) => {
-    const category = cats.indexOf(n.cat), r = related[i];
+    const r = related[i];
+    // A short note may share no meaningful terms. Keep those links visibly distinct.
+    const categoryOnly = !r.length;
+    if (categoryOnly) {
+      for (let step = 1; step < notes.length && r.length < 5; step++) {
+        for (const j of [i - step, i + step]) {
+          if (j >= 0 && j < notes.length && category[j] === category[i] && r.length < 5) r.push(j);
+        }
+      }
+    }
     const m = vectors[i].position.map((value, axis) => {
-      if (!r.length) return value;
+      if (categoryOnly) return value;
       const nearby = r.reduce((sum, j) => sum + vectors[j].position[axis], 0) / r.length;
       return .75 * value + .25 * nearby;
     });
     return {
-      i: n.key, t: n.title || '', b: n.body || '', c: category < 0 ? cats.length - 1 : category,
+      i: n.key, t: n.title || '', b: n.body || '', c: category[i], categoryOnly,
       k: n.kw || [], f: n.fav === true, d: n.mod ? new Date(n.mod).toLocaleDateString() : '', m, r
     };
   });

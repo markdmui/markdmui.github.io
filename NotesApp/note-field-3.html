@@ -190,16 +190,30 @@ $('logo').innerHTML='<svg viewBox="0 0 30 30" fill="none" stroke="currentColor" 
 function el(tag,cl,txt){const n=document.createElement(tag);if(cl)n.className=cl;if(txt!==undefined)n.textContent=txt;return n}
 function button(label,cl,handler){const b=el('button',cl,label);b.onclick=handler;return b}
 const {notes,cats}=db,N=notes.length,fmt=n=>n.toLocaleString('en-CA'),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Match Note Cloud 4 by name. Category order can differ between exports.
+const categoryColours=new Map([
+  ['AI','#7589e0','#485fb2'],['Conversation','#6a58ee','#5435c9'],
+  ['Creativity','#d94be0','#af249f'],['Food','#70b774','#427b45'],
+  ['Health','#3fe0a4','#008153'],['Home','#a8763c','#795328'],
+  ['Humans + Tech','#85e3f2','#008b9e'],['Jokes','#f2dc85','#806b00'],
+  ['Love','#ec4a72','#c02548'],['Money','#b5e04f','#66840c'],
+  ['Parenting','#e18570','#b3543d'],['Philosophy','#ae8bd6','#7956a3'],
+  ['Phrases','#9a45ea','#8422bd'],['Psychology','#54afcf','#246c83'],
+  ['Quotes','#d6a15b','#946119'],['Records','#9e5c99','#834575'],
+  ['Society','#c02f8c','#a01464'],['Software','#55b79f','#217b67'],
+  ['Uncategorised','#8e9bad','#596678'],['Wisdom','#d1809c','#9c4d68']
+].map(([name,dark,light])=>[name,{dark,light}]));
+const coloursFor=theme=>cats.map(name=>(categoryColours.get(name)||categoryColours.get('Uncategorised'))[theme]);
 const canvasPalettes={
   dark:{
-    categories:['#7589e0','#70b774','#e18570','#ae8bd6','#54afcf','#d6a15b','#55b79f','#8e9bad','#d1809c'],
+    categories:coloursFor('dark'),
     comparison:['#647b8e','#68ded6','#f8b36f','#dbb8ff'],
     depth:[[41,116,202],[220,255,255]],core:255,coreMix:.26,
     axis:'#45616e',axisText:'#90a9b3',related:'#b9e2e9',cluster:'#b8f1f2',
     selected:'#f0c98d',selectedCore:'#ffe2b0',label:'#0a1520de'
   },
   light:{
-    categories:['#485fb2','#427b45','#b3543d','#7956a3','#246c83','#946119','#217b67','#596678','#9c4d68'],
+    categories:coloursFor('light'),
     comparison:['#647484','#007c76','#a95813','#7548ac'],
     depth:[[92,136,184],[32,75,152]],core:0,coreMix:.20,
     axis:'#627996',axisText:'#536a85',related:'#335f96',cluster:'#25569c',
@@ -234,12 +248,13 @@ if(['auto','category','search','tint'].includes(savedColourMode)){
 }
 if(/^#[0-9a-f]{6}$/i.test(old.appearance?.tint))appearance.tint=old.appearance.tint;
 const initial=notes.findIndex(n=>n.f&&n.k?.includes('creativity'));
-let picked=idMap.get(old.id)??(initial<0?0:initial),cat=Number.isInteger(old.cat)&&old.cat>=0&&old.cat<cats.length?old.cat:-1,fav=old.fav===true,q=typeof old.q==='string'?old.q:'',mode=old.mode===0&&!old.fieldVersion?3:(modes[old.mode]?old.mode:NETWORK);
+// Old numeric filters point at different categories after a reorder. Keep the note ID.
+let picked=idMap.get(old.id)??(initial<0?0:initial),cat=cats.indexOf(old.cat==='Technology'?'Software':old.cat),fav=old.fav===true,q=typeof old.q==='string'?old.q:'',mode=old.mode===0&&!old.fieldVersion?3:(modes[old.mode]?old.mode:NETWORK);
 let yaw=Number.isFinite(old.yaw)?old.yaw:home.yaw,pitch=clamp(Number.isFinite(old.pitch)?old.pitch:home.pitch,-1.5,1.5),zoom=clamp(Number.isFinite(old.zoom)?old.zoom:1,.4,3.8);
 let equalDotSpacing=old.equalDotSpacing===true;
 let view=['top','side'].includes(old.view)?old.view:'orbit';
 let compareTerms=[0,1].map(i=>typeof old.compareTerms?.[i]==='string'?old.compareTerms[i].slice(0,200):'');
-let isolated=old.isolated===true;let timer;function save(){clearTimeout(timer);timer=setTimeout(commit,150)}function commit(){try{localStorage.setItem(key,JSON.stringify({id:notes[picked]?.i,cat,fav,q,isolated,equalDotSpacing,mode,yaw,pitch,zoom,appearance,view,compareTerms,theme,categoryPaletteRevision,networkLinks:linkedNote===picked,fieldVersion:3,settingsOpen:$('appearance').open}))}catch{}}window.addEventListener('pagehide',commit);
+let isolated=old.isolated===true;let timer;function save(){clearTimeout(timer);timer=setTimeout(commit,150)}function commit(){try{localStorage.setItem(key,JSON.stringify({id:notes[picked]?.i,cat:cats[cat]??null,fav,q,isolated,equalDotSpacing,mode,yaw,pitch,zoom,appearance,view,compareTerms,theme,categoryPaletteRevision,networkLinks:linkedNote===picked,fieldVersion:3,settingsOpen:$('appearance').open}))}catch{}}window.addEventListener('pagehide',commit);
 const all=notes.map((n,i)=>i),titles=notes.map(n=>(n.t||'').toLowerCase()),hay=notes.map((n,i)=>[titles[i],n.b,...n.k,cats[n.c]].join(' ').toLowerCase());
 let filtered=[],mask=new Uint8Array(N),trail=[picked],cursor=0,searchHits=[],hot=0;
 const compareMask=new Uint8Array(N);
@@ -373,6 +388,7 @@ $('back').disabled=cursor<1;$('forward').disabled=cursor>=trail.length-1;if(!fil
 const n=notes[picked],meta=el('div','meta');meta.append(swatch(n.c),el('span','',cats[n.c]));if(n.f){const pin=icon('star');pin.classList.add('pin');pin.setAttribute('aria-label','Favourite');meta.append(pin)}const h=el('h2','note-heading',noteLabel(picked));h.dataset.note=picked;host.append(meta,h);
 const body=n.b.trim(),title=noteLabel(picked),text=body.startsWith(title+'\n')?body.slice(title.length).trim():body;if(text!==title&&text)host.append(el('p','note-body',text));const chips=el('div','chips');n.k.forEach(k=>chips.append(button('# '+k,'chip',()=>{q=k;refresh()})));host.append(chips);const b=button('','action readbtn',openReader),s=el('span');s.append(icon('book'),document.createTextNode('Read full note'));b.append(s,icon('open'));host.append(b);
 const rel=(n.r||[]).filter(i=>notes[i]&&i!==picked);
+$('relatedHeading').textContent=n.categoryOnly?'Same category':'Related notes';
 $('relatedCount').textContent=String(rel.length).padStart(2,'0');
 if(!rel.length)list.append(el('p','muted','No related notes'));
 rel.forEach((i,k)=>{const b=button('','relation',()=>selectLibraryNote(i));b.append(el('span','ord',String(k+1).padStart(2,'0')),el('span','rtxt',noteLabel(i)));list.append(b)});
@@ -485,8 +501,9 @@ function updateNetworkEdges(){
 const towerWidth=6,towerPitch=.095,towerLayer=towerWidth**2,towerGrid=Math.ceil(Math.sqrt(cats.length));
 const towerOutlineHalfWidth=towerWidth*towerPitch/2+.04;
 let towerOutline=null;
+const towerRows=Math.ceil(cats.length/towerGrid);
 const footprint=Array.from({length:cats.length},(_,k)=>({
-  x:(k%towerGrid-(towerGrid-1)/2)*.9,z:(Math.floor(k/towerGrid)-(towerGrid-1)/2)*.9
+  x:(k%towerGrid-(towerGrid-1)/2)*.9,z:(Math.floor(k/towerGrid)-(towerRows-1)/2)*.9
 })).sort((a,b)=>(a.z-b.z)*Math.cos(home.yaw)-(a.x-b.x)*Math.sin(home.yaw));
 const towerBase=-.72,towerLabels=[],towerFill=new Uint32Array(cats.length);
 const towerSite=[];
@@ -506,7 +523,7 @@ function arrangeSheets(target,noteOrder,evenDots){
   for(const i of noteOrder)groups[notes[i].c].push(i);
   const active=groups.filter(group=>group.length);
   return active.map((group,layer)=>{
-    const x=(layer-(active.length-1)/2)*.29;
+    const x=(layer-(active.length-1)/2)*Math.min(.29,2.5/Math.max(1,active.length-1));
     const columns=Math.max(1,Math.round(Math.sqrt(group.length*sheetHalfWidth/sheetHalfHeight)));
     const rows=Math.ceil(group.length/columns);
     const halfWidth=evenDots?columns*sheetPitch/2:sheetHalfWidth;
@@ -831,7 +848,8 @@ const contextOpacity=appearance.contextOpacity/100,allVisible=filtered.length===
  const network=mode===NETWORK,networkFocus=network&&linkedNote===picked&&isVisibleMatch(picked);
  const focusedRelations=networkFocus?networkRelations[picked]:[];
 const searchColour=appearance.colourMode==='search'&&(comparing||q.trim());
-ctx.clearRect(0,0,W,H);const b=basis(),[cy,sy,cp,sp]=b;const verticalReserve=mode===TOWERS?290:190;const availableH=Math.max(100,H-verticalReserve),unit=Math.min((W-65)/3.30,availableH/(network?3.35:3.15))*zoom,cx=W*.5,cy0=H*.5-(network?4:16);const smooth=1-Math.exp(-dt/55);let moving=false,best=-1,bestScore=Infinity;heads.fill(-1);
+const towerFit=mode===TOWERS&&!(isolated&&filtered.length)?Math.max(1,towerGrid/3):1;
+ctx.clearRect(0,0,W,H);const b=basis(),[cy,sy,cp,sp]=b;const verticalReserve=mode===TOWERS?290:190;const availableH=Math.max(100,H-verticalReserve),unit=Math.min((W-65)/3.30,availableH/(network?3.35:3.15))*zoom/towerFit,cx=W*.5,cy0=H*.5-(network?4:16);const smooth=1-Math.exp(-dt/55);let moving=false,best=-1,bestScore=Infinity;heads.fill(-1);
 const outlineFade=clamp((now-morph)/(reduced?320:740),0,1)**2;
 if(mode===PLANAR)drawSheets(b,unit,cx,cy0,spread,outlineFade);
 if(towerOutline)drawTowerOutline(b,unit,cx,cy0,spread,outlineFade*opacity);
@@ -1030,7 +1048,7 @@ if(new URLSearchParams(location.search).has('embedded')){
   }
 }else{
   const snapshot=document.createElement('script');
-  snapshot.src='../3d/notes-data.js';
+  snapshot.src='../3d/notes-data-4.js';
   snapshot.onload=()=>{
     if(window.NOTE_CLOUD?.notes?.length)startNoteField(window.NOTE_CLOUD);
     else showFieldMessage('The local notes export is empty.');
