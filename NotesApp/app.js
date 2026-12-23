@@ -10,7 +10,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(KEY + k)) 
 const save = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch { return false; } };
 const flat = s => s.replace(/\s+/g, ' ').trim();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const CATS = ['AI', 'Conversation', 'Creativity', 'Food', 'Health', 'Home', 'Humans + Tech', 'Jokes', 'Love', 'Money', 'Parenting', 'Philosophy', 'Phrases', 'Psychology', 'Quotes', 'Records', 'Society', 'Software', 'Uncategorised', 'Wisdom'];
+const CATS = ['AI', 'Conversation', 'Creativity', 'Food', 'Health', 'Home', 'Humans + Tech', 'Jokes', 'Money', 'Original Thoughts', 'Parenting', 'Philosophy', 'Phrases', 'Psychology', 'Quotes', 'Records', 'Society', 'Software', 'Uncategorised', 'Wisdom'];
 
 /* ---------- UNLOCK AND STORAGE ---------- */
 // Only a remembered computer keeps anything: the key, the encrypted file, unsent changes and drafts.
@@ -134,7 +134,7 @@ function build() {
   if (fieldView.open) renderNoteField();
 }
 function setFile(data) {
-  cloud = data.cloud ?? null; raw = data.notes.map(n => ({ kw: [], mod: 0, ...n, cat: n.cat === 'Technology' ? 'Software' : n.cat })); MAILBOX = data.mailbox ?? null; stamp = data.at;
+  cloud = data.cloud ?? null; raw = data.notes.map(n => ({ kw: [], mod: 0, ...n, cat: { Technology: 'Software', Love: 'Uncategorised' }[n.cat] ?? n.cat })); MAILBOX = data.mailbox ?? null; stamp = data.at;
 }
 
 const fieldView = $('#fieldView'), fieldFrame = $('#fieldFrame'), fieldMessage = $('#fieldMessage');
