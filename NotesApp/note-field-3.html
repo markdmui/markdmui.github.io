@@ -523,7 +523,7 @@ const towerSite=[];
 });
 for(const i of ordered){
   const c=notes[i].c,k=towerFill[c]++,cell=k%towerLayer,site=towerSite[c];
-  put(layout[TOWERS],i,site.x+(cell%towerWidth-2.5)*towerPitch,towerBase+Math.floor(k/towerLayer)*.102,site.z+(Math.floor(cell/towerWidth)-2.5)*towerPitch);
+  put(layout[TOWERS],i,site.x+(cell%towerWidth-2.5)*towerPitch,towerBase+Math.floor(k/towerLayer)*.255,site.z+(Math.floor(cell/towerWidth)-2.5)*towerPitch);
 }
 
 // Use one library-wide grid pitch so filtered sheets retain the same scale.
