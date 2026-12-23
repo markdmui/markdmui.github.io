@@ -10,7 +10,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(KEY + k)) 
 const save = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch { return false; } };
 const flat = s => s.replace(/\s+/g, ' ').trim();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const CATS = ['AI', 'Food', 'Parenting', 'Philosophy', 'Psychology', 'Quotes', 'Technology', 'Uncategorised', 'Wisdom'];
+const CATS = ['AI', 'Food', 'Jokes', 'Parenting', 'Philosophy', 'Psychology', 'Quotes', 'Technology', 'Uncategorised', 'Wisdom'];
 
 /* ---------- UNLOCK AND STORAGE ---------- */
 // Only a remembered computer keeps anything: the key, the encrypted file, unsent changes and drafts.
