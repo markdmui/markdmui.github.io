@@ -10,7 +10,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(KEY + k)) 
 const save = (k, v) => { try { localStorage.setItem(KEY + k, JSON.stringify(v)); return true; } catch { return false; } };
 const flat = s => s.replace(/\s+/g, ' ').trim();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const CATS = ['AI', 'Food', 'Jokes', 'Parenting', 'Philosophy', 'Psychology', 'Quotes', 'Technology', 'Uncategorised', 'Wisdom'];
+const CATS = ['AI', 'Conversation', 'Creativity', 'Food', 'Health', 'Home', 'Humans + Tech', 'Jokes', 'Love', 'Money', 'Parenting', 'Philosophy', 'Phrases', 'Psychology', 'Quotes', 'Records', 'Society', 'Software', 'Uncategorised', 'Wisdom'];
 
 /* ---------- UNLOCK AND STORAGE ---------- */
 // Only a remembered computer keeps anything: the key, the encrypted file, unsent changes and drafts.
@@ -132,7 +132,7 @@ function build() {
   if (pair) { pair = pair.map(n => byKey.get(n.key)); if (pair.includes(undefined)) pair = null; }
 }
 function setFile(data) {
-  raw = data.notes.map(n => ({ kw: [], mod: 0, ...n })); MAILBOX = data.mailbox ?? null; stamp = data.at;
+  raw = data.notes.map(n => ({ kw: [], mod: 0, ...n, cat: n.cat === 'Technology' ? 'Software' : n.cat })); MAILBOX = data.mailbox ?? null; stamp = data.at;
   if (fieldView.open) renderNoteField();
 }
 
@@ -286,7 +286,7 @@ function status() {
 }
 
 /* ---------- STATE, SEARCH, SORT: same rules as Notes desktop ---------- */
-let coll = load('coll', 'all'), cat = load('cat', ''), q = '', terms = [], rx = null, hits = [], cur = null, pair = null, editing = null, viewer = load('viewer', true), zoom = load('zoom', 1), shown = 0;
+let coll = load('coll', 'all'), cat = [load('cat', '')].map(c => CATS.includes(c) ? c : '')[0], q = '', terms = [], rx = null, hits = [], cur = null, pair = null, editing = null, viewer = load('viewer', true), zoom = load('zoom', 1), shown = 0;
 let panel = 1; // 0 left panel, 1 results, 2 note
 const COLL = { all: ['All notes', () => true], fav: ['Favourites', n => n.fav], recent: ['Recently added', n => n.added > Date.now() - 14 * 864e5] };
 for (const id of ['scope', 'mode', 'sort']) { $('#' + id).selectedIndex = load(id, 0); $('#' + id).onchange = e => { save(id, e.target.selectedIndex); e.target.blur(); $('#list').scrollTop = 0; refresh(); }; }
