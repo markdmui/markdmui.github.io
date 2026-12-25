@@ -4261,7 +4261,7 @@ void main() {
           vec3 energy=vec3(.16,.075,.41);
           energy+=vec3(.48,.74,.90)*arcs+vec3(.19,.51,.82)*veins;
           energy+=vec3(.10,.28,.67)*trails+vec3(.61,.24,.69)*rim;
-          float opacity=.20+.70*arcs+.47*veins+.20*trails+.62*rim;
+          float opacity=.52+.45*arcs+.31*veins+.13*trails+.41*rim;
           gl_FragColor=vec4(energy*pulse,min(.97,opacity));
         #elif CARTOON
           float lit=dot(n,normalize(vec3(-.58,.82,.54)));
