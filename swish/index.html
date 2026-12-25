@@ -4253,15 +4253,15 @@ void main() {
           float front=filament(p,t);
           float inner=filament((p-inward)*1.7+vec3(.4,0.,0.),-t*.63);
           float farSide=filament(p-1.72*inward,-t*.45+.8);
-          float arcs=1.-smoothstep(.025,.17,front);
-          float veins=1.-smoothstep(.018,.12,inner);
+          float arcs=1.-smoothstep(.035,.19,front);
+          float veins=1.-smoothstep(.022,.135,inner);
           float trails=exp(-6.*farSide);
-          float rim=pow(edge,4.)*(.85+.15*sin(3.*p.x+5.*p.y+t));
+          float rim=pow(edge,3.5)*(.90+.10*sin(3.*p.x+5.*p.y+t));
           float pulse=.89+.11*sin(t*1.8+p.z*2.);
           vec3 energy=vec3(.16,.075,.41);
           energy+=vec3(.48,.74,.90)*arcs+vec3(.19,.51,.82)*veins;
           energy+=vec3(.10,.28,.67)*trails+vec3(.61,.24,.69)*rim;
-          float opacity=.20+.59*arcs+.38*veins+.20*trails+.49*rim;
+          float opacity=.20+.70*arcs+.47*veins+.20*trails+.62*rim;
           gl_FragColor=vec4(energy*pulse,min(.97,opacity));
         #elif CARTOON
           float lit=dot(n,normalize(vec3(-.58,.82,.54)));
