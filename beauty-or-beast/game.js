@@ -1,12 +1,16 @@
 import {Board,layouts,personality,names,letters} from './art.js';
 const $=s=>document.getElementById(s),canvas=$('play'),ctx=canvas.getContext('2d',{alpha:false});
 const game=$('game'),menu=$('options'),full=$('full'),mute=$('mute');
-const TAU=Math.PI*2,STEP=TAU/12,mod=(a,n)=>(a%n+n)%n;
+import {TAU,STEP,Spin,Trail,impulse} from './spin.js';
+const trail=new Trail($('trail'));
+const mod=(a,n)=>(a%n+n)%n;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
 const storage='beautyOrBeast.settings.1';
-let prefs={id:8,mute:false,full:true};
+let prefs={id:10,mute:false,full:true};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(storage)))}catch{}
-if(!Number.isInteger(prefs.id)||prefs.id<0||prefs.id>15)prefs.id=8;
+if(!Number.isInteger(prefs.id)||prefs.id<0||prefs.id>15)prefs.id=10;
+// Preserve layout and gender for players who had the retired set selected.
+prefs.id |= 2;
 function save(){try{localStorage.setItem(storage,JSON.stringify(prefs))}catch{}}
 let board,request=0,angle=0,slot=0,drag=null,running=false,frame,tip,oneTap,lastTap,fxFrame;
 let sound,master,playing=new Set(),bank=new Map();
@@ -89,16 +93,16 @@ document.addEventListener('click',e=>{
  if(openingPointer!==null&&e.detail){openingPointer=null;e.preventDefault();e.stopImmediatePropagation()}
 },true);
 function open(){
- clearTimeout(oneTap);lastTap=null;drag=null;
+ clearTimeout(oneTap);lastTap=null;drag=null;trail.reset();
  if(!menu.open){settings();menu.showModal()}
 }
 $('more').onclick=open;$('close').onclick=()=>menu.close();
 menu.addEventListener('click',e=>{if(e.target===menu){const b=menu.getBoundingClientRect();if(e.clientX<b.x||e.clientX>b.right||e.clientY<b.y||e.clientY>b.bottom)menu.close()}});
 menu.onclose=()=>{if(document.activeElement===document.body)canvas.focus({preventScroll:true})};
 document.oncontextmenu=e=>{e.preventDefault();open()};
-for(let i=0;i<16;i++){
+for(const i of [2,3,6,7,10,11,14,15]){
  const btn=document.createElement('button'),im=new Image();
- const title=layouts[i>>2]+', '+(i%2?'men':'women')+', '+(i%4>=2?'East Asian':'original');
+ const title=layouts[i>>2]+', '+(i%2?'men':'women');
  im.src='assets/'+i+'-thumb.webp';im.alt='';im.draggable=false;
  btn.append(im);btn.dataset.id=i;btn.setAttribute('aria-label',title);btn.title=title;
  btn.onclick=()=>{menu.close();if(i!==board?.id)select(i)};
@@ -109,7 +113,8 @@ async function select(id){
  loadBank(id>>2);
  try{await Promise.all([im.decode(),letters.decode().catch(()=>{})])}catch{if(n===request)toast('Could not load theme. Tap the menu to retry.');return}
  if(n!==request)return;
- cancelAnimationFrame(frame);cancelAnimationFrame(fxFrame);quiet();running=false;drag=null;
+ cancelAnimationFrame(frame);cancelAnimationFrame(fxFrame);quiet();running=false;drag=null;trail.reset();
+ clearTimeout(oneTap);lastTap=null;
  board=new Board(id,im);prefs.id=id;save();settings();angle=0;slot=board.slot;
  if(sound)decodeBank(board.t);draw(false);canvas.dataset.theme=id
 }
@@ -127,6 +132,7 @@ function turn(a){
  angle=a;slot=i;draw(true)
 }
 function finish(target){
+ trail.reset();
  angle=mod(target,TAU);slot=position(angle);running=false;
  const rank=personality(board.t,slot);
  cue(rank);canvas.setAttribute('aria-label',names[rank]+'. Swipe to spin again. Double tap for themes.');
@@ -138,49 +144,80 @@ function finish(target){
  }
  animate(start)
 }
-function start(speed=1){
- if(!board||running||menu.open)return;
- cancelAnimationFrame(fxFrame);quiet();running=true;
- const start=performance.now(),from=angle,dir=Math.sign(speed)||1;
- const boost=Math.min(2.6,Math.abs(speed)),targetIndex=Math.floor(Math.random()*12);
- const extra=mod((targetIndex*STEP-from)*dir,TAU);
- const target=from+dir*((2+Math.floor(boost))*TAU+extra);
- const ms=motion.matches?250:2250+460*boost+extra*45;
- function step(now){
-  const t=Math.min(1,(now-start)/ms);
-  if(t>=1){finish(target);return}
-  turn(from+(target-from)*(1-(1-t)**3));frame=requestAnimationFrame(step)
- }
- frame=requestAnimationFrame(step)
+let rotor,previous;
+function dial(){
+ const b=canvas.getBoundingClientRect();
+ const [x,y,r]=[[468,822,550],[469,972,509],[470,489,451],[467,749,467]][board.t];
+ return {x:b.left+x*b.width/941,y:b.top+y*b.height/1672,r:r*b.width/941};
 }
-function coords(e){
- const b=canvas.getBoundingClientRect();return [(e.clientX-b.x)*941/b.width,(e.clientY-b.y)*1672/b.height]
+function direction(){
+ return rotatingWheel()?0:rotor.angle+(board.t===0?Math.PI:0);
+}
+function begin(){
+ if(running)return;
+ cancelAnimationFrame(fxFrame);quiet();
+ rotor=new Spin(angle);previous=performance.now();running=true;
+ frame=requestAnimationFrame(coast);
+}
+function coast(now){
+ const dt=Math.max(0,Math.min(.05,(now-previous)/1000));previous=now;
+ const held=drag?.moved;
+ // For reduced motion, compute the same physical landing offscreen.
+ const stopped=rotor.advance(motion.matches&&!held?30:dt);
+ if(!stopped||held){
+  if(!motion.matches)turn(rotor.angle);
+  frame=requestAnimationFrame(coast);return
+ }
+ const from=rotor.angle,target=Math.round(from/STEP)*STEP;
+ if(motion.matches||Math.abs(target-from)<.001){finish(target);return}
+ // Ease the last few pixels to the centre of the winning portrait.
+ const settle=t=>{
+  if(drag?.moved){previous=t;frame=requestAnimationFrame(coast);return}
+  const f=Math.min(1,(t-now)/145);
+  if(f>=1){finish(target);return}
+  turn(from+(target-from)*f*f*(3-2*f));rotor.angle=angle;
+  frame=requestAnimationFrame(settle)
+ };
+ frame=requestAnimationFrame(settle)
+}
+function start(dir=1){
+ if(!board||running||menu.open||drag)return;
+ begin();rotor.release(dir*(8+Math.random()*7))
+}
+function sample(e){
+ const batch=e.getCoalescedEvents?.();
+ const fresh=(batch?.length?batch:[e]).map(p=>({x:p.clientX,y:p.clientY,t:p.timeStamp}));
+ drag.points.push(...fresh);
+ if(drag.points.length>400)drag.points.splice(0,drag.points.length-400);
+ const last=fresh.at(-1);
+ if(!drag.moved&&Math.hypot(last.x-drag.x,last.y-drag.y)>10){
+  drag.moved=true;lastTap=null;begin();trail.reset();
+  trail.add(drag.points)
+ }else if(drag.moved)trail.add(fresh);
 }
 game.addEventListener('pointerdown',e=>{
  document.body.classList.remove('keyboard');
- if(e.button!==0||!e.isPrimary||e.target.closest('button')||!board)return;
+ if(e.button!==0||!e.isPrimary||e.target.closest('button')||!board||drag)return;
  activate(e.pointerType!=='mouse');clearTimeout(oneTap);game.setPointerCapture(e.pointerId);
- const [x,y]=coords(e);
- drag={id:e.pointerId,x,y,sx:e.clientX,sy:e.clientY,angle,time:performance.now(),moved:false,locked:running}
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,mouse:e.pointerType==='mouse',dial:dial(),points:[],moved:false,locked:running};
+ sample(e)
 });
 game.addEventListener('pointermove',e=>{
  if(!drag||drag.id!==e.pointerId)return;
- const [x,y]=coords(e),dx=x-drag.x,dy=y-drag.y;
- if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<8)return;
- if(!drag.moved){drag.moved=true;lastTap=null;if(!drag.locked){cancelAnimationFrame(fxFrame);quiet()}}
- if(drag.locked)return;
- const cy=[822,972,489,749][board.t];
- const rx=drag.x-469,ry=drag.y-cy;
- const distance=Math.hypot(rx,ry);
- const tangent=(dy*rx-dx*ry)/Math.max(1,distance);
- const d=distance>100&&Math.abs(tangent)>.35*Math.hypot(dx,dy)?tangent:Math.abs(dx)>Math.abs(dy)?dx:dy;
- drag.delta=d;turn(drag.angle+d/257)
+ sample(e);
+ if(!drag.moved)return;
+ const {omega}=impulse(drag.points,drag.mouse,drag.dial,direction(),false);
+ const dt=drag.lastPush===undefined?.016:Math.min(.05,Math.max(0,(e.timeStamp-drag.lastPush)/1000));
+ rotor.push(omega,dt);drag.lastPush=e.timeStamp
 });
 game.addEventListener('pointerup',e=>{
  if(!drag||e.pointerId!==drag.id)return;
+ sample(e);
  const d=drag;drag=null;
  if(d.moved){
-  if(!d.locked)start((Math.sign(d.delta)||1)*Math.max(.35,Math.abs(d.delta)/Math.max(75,performance.now()-d.time)))
+  const kick=impulse(d.points,d.mouse,d.dial,direction(),true);
+  rotor.release(kick.omega);
+  trail.release(d.dial,d.points.at(-1),kick,board.t<2);
   return
  }
  const now=performance.now();
@@ -188,7 +225,12 @@ game.addEventListener('pointerup',e=>{
  lastTap={t:now,x:e.clientX,y:e.clientY};
  if(!d.locked)oneTap=setTimeout(()=>{lastTap=null;start()},365)
 });
-game.addEventListener('pointercancel',()=>{if(drag?.moved&&!drag.locked)start();drag=null});
+function cancelDrag(e){
+ if(drag&&(!e.pointerId||e.pointerId===drag.id)){drag=null;trail.reset()}
+}
+game.addEventListener('pointercancel',cancelDrag);
+game.addEventListener('lostpointercapture',cancelDrag);
+window.addEventListener('blur',cancelDrag);
 document.addEventListener('keydown',e=>{
  if(menu.open||e.target.closest('button')||e.repeat)return;
  document.body.classList.add('keyboard');

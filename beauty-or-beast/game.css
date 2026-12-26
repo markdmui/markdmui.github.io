@@ -6,6 +6,7 @@ body{margin:0;background:var(--back);overflow:hidden;overscroll-behavior:none;us
 #scene{position:relative;width:min(100vw,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .5628));aspect-ratio:941/1672;box-shadow:0 0 80px #10001c64}
 canvas{outline:none;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 canvas:active{cursor:grabbing}
+#trail{position:absolute;inset:0;pointer-events:none}
 @media(max-aspect-ratio:9/16){#game:before{filter:blur(25px)}#scene{box-shadow:none}#scene:before,#scene:after{content:"";position:absolute;left:0;width:100%;height:35vh;z-index:-1}
 #scene:before{bottom:99.97%;background:linear-gradient(var(--back),var(--top))}
 #scene:after{top:99.97%;background:linear-gradient(var(--bottom),var(--back))}}
@@ -24,7 +25,7 @@ dialog::backdrop{background:#120817ac;backdrop-filter:blur(12px)}
 .actions #close{border-radius:50%;min-height:40px}
 .actions svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;width:22px;height:22px}
 #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-#grid button{position:relative;border-radius:11px;aspect-ratio:.77;overflow:hidden;padding:0;background:#100c14;outline-offset:1px}
+#grid button{position:relative;border-radius:11px;aspect-ratio:941/1672;overflow:hidden;padding:0;background:#100c14;outline-offset:1px}
 @media(min-aspect-ratio:1/1) and (max-height:660px){#grid button{aspect-ratio:.85}}
 #grid img{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 50%}
 #grid button[aria-pressed=true]{outline:3px solid var(--accent)}

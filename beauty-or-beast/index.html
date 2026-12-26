@@ -7,16 +7,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Beauty or Beast?</title>
-<link rel="icon" href="assets/icon.png">
-<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="icon" href="assets/icon.png?v=2">
+<link rel="apple-touch-icon" href="assets/icon.png?v=2">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="game.css?v=swipe2">
 </head>
 <body>
 <main id="game" aria-label="Beauty or Beast">
 <div id="scene">
 <canvas id="play" width="941" height="1672" tabindex="0" role="button" aria-label="Swipe to spin, or press Space. Double tap for the theme menu."></canvas>
 </div>
+<canvas id="trail" aria-hidden="true"></canvas>
 <button id="more" aria-label="Open controls and themes" aria-haspopup="dialog" title="Double tap for themes"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
 <div id="message" role="status" aria-live="polite"></div>
 </main>
@@ -29,5 +30,5 @@
 </div>
 <div id="grid" aria-label="Choose a theme"></div>
 </dialog>
-<script type="module" src="game.js"></script>
+<script type="module" src="game.js?v=swipe2"></script>
 </body></html>
