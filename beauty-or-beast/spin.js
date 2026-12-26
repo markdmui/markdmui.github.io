@@ -69,6 +69,15 @@ export class Spin {
   if(w && (Math.abs(w)>Math.abs(this.omega)||Math.sign(w)!==Math.sign(this.omega)))this.omega=w;
   this.friction=.6*(.88+Math.random()*.24);
  }
+ canLand() {
+  if(!this.fullTurn || Math.abs(this.omega)>1.2)return false;
+  const slot=Math.round(this.angle/STEP);
+  if(Math.abs(this.angle-slot*STEP)>STEP/12)return false;
+  // Near the portrait centre, check where all remaining bounces would end.
+  // Run the same physics on a copy so a slow pass into the next slot stays live.
+  const preview=Object.assign(new Spin(this.origin),this);
+  return preview.advance(30) && Math.round(preview.angle/STEP)===slot;
+ }
  advance(seconds) {
   this.remaining+=seconds;
   while(this.remaining>=H) {

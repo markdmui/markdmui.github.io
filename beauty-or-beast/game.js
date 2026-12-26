@@ -1,7 +1,7 @@
 import {Board,layouts,personality,names,letters} from './art.js?v=2';
 const $=s=>document.getElementById(s),canvas=$('play'),ctx=canvas.getContext('2d',{alpha:false});
 const game=$('game'),menu=$('options'),full=$('full'),mute=$('mute');
-import {TAU,STEP,Spin,Trail,impulse} from './spin.js?v=4';
+import {TAU,STEP,Spin,Trail,impulse} from './spin.js?v=5';
 const trail=new Trail($('trail'));
 const mod=(a,n)=>(a%n+n)%n;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -124,8 +124,8 @@ async function select(id){
  if(sound)decodeBank(board.t);toast('');canvas.setAttribute('aria-label',idleLabel);draw(false);canvas.dataset.theme=id
 }
 const idleLabel=canvas.getAttribute('aria-label');
-function draw(moving,pulse=0,pending=moving){
- board.draw(ctx,angle,slot,pending,pulse,pending&&!moving);
+function draw(moving,pulse=0,pending=moving,offset=0){
+ board.draw(ctx,angle+offset,slot,pending,pulse,pending&&!moving);
  canvas.dataset.phase=moving?'spinning':'ready';canvas.dataset.slot=slot;
  if(pending)delete canvas.dataset.rank;
  else canvas.dataset.rank=personality(board.t,slot);
@@ -140,6 +140,7 @@ function turn(a){
  angle=a;slot=i;draw(true)
 }
 function finish(target){
+ const offset=rotor.angle-target;
  trail.reset();
  angle=mod(target,TAU);slot=position(angle);running=false;
  if(!rotor.fullTurn){
@@ -152,8 +153,11 @@ function finish(target){
  cue(rank);canvas.setAttribute('aria-label',names[rank]+'. Swipe to spin again. Double tap for themes.');
  const start=performance.now(),duration=motion.matches?0:rank===0?1450:rank>=4?870:610;
  function animate(now){
-  const q=duration?Math.max(0,1-(now-start)/duration):0;
-  draw(false,q);
+  const elapsed=Math.max(0,now-start);
+  const q=duration?Math.max(0,1-elapsed/duration):0;
+  // Finish the last few pixels while the sound and celebration start together.
+  const glide=duration?Math.max(0,1-elapsed/95)**2:0;
+  draw(false,q,false,offset*glide);
   if(q>0)fxFrame=requestAnimationFrame(animate)
  }
  animate(start)
@@ -178,21 +182,11 @@ function coast(now){
  const held=drag?.moved;
  // For reduced motion, compute the same physical landing offscreen.
  const stopped=rotor.advance(motion.matches&&!held?30:dt);
- if(!stopped||held){
+ if(held||(!stopped&&!rotor.canLand())){
   if(!motion.matches)turn(rotor.angle);
   frame=requestAnimationFrame(coast);return
  }
- const from=rotor.angle,target=Math.round(from/STEP)*STEP;
- if(motion.matches||Math.abs(target-from)<.001){finish(target);return}
- // Ease the last few pixels to the centre of the winning portrait.
- const settle=t=>{
-  if(drag?.moved){previous=t;frame=requestAnimationFrame(coast);return}
-  const f=Math.min(1,(t-now)/145);
-  if(f>=1){finish(target);return}
-  turn(from+(target-from)*f*f*(3-2*f));rotor.angle=angle;
-  frame=requestAnimationFrame(settle)
- };
- frame=requestAnimationFrame(settle)
+ finish(Math.round(rotor.angle/STEP)*STEP)
 }
 function start(dir=1){
  if(!board||running||menu.open||drag)return;
