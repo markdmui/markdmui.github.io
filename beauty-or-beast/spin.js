@@ -99,6 +99,35 @@ export class Spin {
  }
 }
 
+// Once the real spin has committed to a portrait, pass its centre once,
+// slow almost to the divider, then spring back to the centre on the beat.
+const OUT=.52, BACK=.205;
+export class Rebound {
+ constructor(spin) {
+  this.target=Math.round(spin.angle/STEP)*STEP;
+  const dir=Math.sign(spin.omega)||Math.sign(spin.angle-spin.origin)||1;
+  this.start=spin.angle;
+  this.edge=this.target+dir*STEP*.455;
+  this.velocity=spin.omega;
+  this.elapsed=0;
+  this.done=false;
+ }
+ advance(dt) {
+  this.elapsed+=dt;
+  if(this.elapsed>=OUT+BACK){
+   this.done=true;
+   return this.target;
+  }
+  if(this.elapsed<OUT){
+   // Hermite interpolation preserves the incoming speed and stops at the edge.
+   const t=this.elapsed/OUT;
+   return this.start+(this.edge-this.start)*t*t*(3-2*t)+this.velocity*OUT*t*(1-t)**2;
+  }
+  const t=(this.elapsed-OUT)/BACK;
+  return this.edge+(this.target-this.edge)*t*t*(2-t);
+ }
+}
+
 // Stroke and projected lever from the original dial, in viewport coordinates.
 export class Trail {
  constructor(canvas) {

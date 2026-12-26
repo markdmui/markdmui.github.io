@@ -1,7 +1,7 @@
 import {Board,layouts,personality,names,letters} from './art.js?v=2';
 const $=s=>document.getElementById(s),canvas=$('play'),ctx=canvas.getContext('2d',{alpha:false});
 const game=$('game'),menu=$('options'),full=$('full'),mute=$('mute');
-import {TAU,STEP,Spin,Trail,impulse} from './spin.js?v=5';
+import {TAU,STEP,Spin,Rebound,Trail,impulse} from './spin.js?v=6';
 const trail=new Trail($('trail'));
 const mod=(a,n)=>(a%n+n)%n;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -124,8 +124,8 @@ async function select(id){
  if(sound)decodeBank(board.t);toast('');canvas.setAttribute('aria-label',idleLabel);draw(false);canvas.dataset.theme=id
 }
 const idleLabel=canvas.getAttribute('aria-label');
-function draw(moving,pulse=0,pending=moving,offset=0){
- board.draw(ctx,angle+offset,slot,pending,pulse,pending&&!moving);
+function draw(moving,pulse=0,pending=moving){
+ board.draw(ctx,angle,slot,pending,pulse,pending&&!moving);
  canvas.dataset.phase=moving?'spinning':'ready';canvas.dataset.slot=slot;
  if(pending)delete canvas.dataset.rank;
  else canvas.dataset.rank=personality(board.t,slot);
@@ -140,7 +140,6 @@ function turn(a){
  angle=a;slot=i;draw(true)
 }
 function finish(target){
- const offset=rotor.angle-target;
  trail.reset();
  angle=mod(target,TAU);slot=position(angle);running=false;
  if(!rotor.fullTurn){
@@ -155,14 +154,12 @@ function finish(target){
  function animate(now){
   const elapsed=Math.max(0,now-start);
   const q=duration?Math.max(0,1-elapsed/duration):0;
-  // Finish the last few pixels while the sound and celebration start together.
-  const glide=duration?Math.max(0,1-elapsed/95)**2:0;
-  draw(false,q,false,offset*glide);
+  draw(false,q);
   if(q>0)fxFrame=requestAnimationFrame(animate)
  }
  animate(start)
 }
-let rotor,previous;
+let rotor,previous,rebound;
 function dial(){
  const b=canvas.getBoundingClientRect();
  const [x,y,r]=[[468,822,550],[469,972,509],[470,489,451],[467,749,467]][board.t];
@@ -172,6 +169,8 @@ function direction(){
  return rotatingWheel()?0:rotor.angle+(board.t===0?Math.PI:0);
 }
 function begin(){
+ // A new swipe can take over even during the final bounce.
+ rebound=null;
  if(running)return;
  cancelAnimationFrame(fxFrame);quiet();toast('');
  rotor=new Spin(angle);previous=performance.now();running=true;
@@ -179,14 +178,28 @@ function begin(){
 }
 function coast(now){
  const dt=Math.max(0,Math.min(.05,(now-previous)/1000));previous=now;
+ if(rebound){
+  const next=rebound.advance(dt);
+  if(rebound.done||motion.matches){
+   const target=rebound.target;
+   rebound=null;
+   finish(target);return
+  }
+  if(dt>0)rotor.omega=(next-rotor.angle)/dt;
+  rotor.angle=next;
+  turn(next);frame=requestAnimationFrame(coast);return
+ }
  const held=drag?.moved;
  // For reduced motion, compute the same physical landing offscreen.
  const stopped=rotor.advance(motion.matches&&!held?30:dt);
- if(held||(!stopped&&!rotor.canLand())){
-  if(!motion.matches)turn(rotor.angle);
-  frame=requestAnimationFrame(coast);return
+ if(!held&&(stopped||rotor.canLand())){
+  if(motion.matches||!rotor.fullTurn){
+   finish(Math.round(rotor.angle/STEP)*STEP);return
+  }
+  rebound=new Rebound(rotor)
  }
- finish(Math.round(rotor.angle/STEP)*STEP)
+ if(!motion.matches)turn(rotor.angle);
+ frame=requestAnimationFrame(coast)
 }
 function start(dir=1){
  if(!board||running||menu.open||drag)return;
