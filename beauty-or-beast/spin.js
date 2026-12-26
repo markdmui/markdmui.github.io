@@ -13,6 +13,12 @@ function fit(points, end, windowMs) {
   const p=points[i], t=(p.t-last.t)/1000;
   n++; st+=t; sx+=p.x; sy+=p.y; stt+=t*t; stx+=t*p.x; sty+=t*p.y;
  }
+ // A slow frame can leave only one sample, or a stationary lift and its
+ // duplicate. Widen just those sparse windows by at most one recent move.
+ if(n<=2 && end>=n && last.t-points[end-n].t<=125 &&
+    (n===1 || (last.x===points[end-1].x && last.y===points[end-1].y))) {
+  return fit(points,end,last.t-points[end-n].t);
+ }
  const den=n*stt-st*st;
  if(den<1e-12)return {vx:0,vy:0};
  return {vx:(n*stx-st*sx)/den,vy:(n*sty-st*sy)/den};

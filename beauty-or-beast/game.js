@@ -1,7 +1,7 @@
 import {Board,layouts,personality,names,letters} from './art.js';
 const $=s=>document.getElementById(s),canvas=$('play'),ctx=canvas.getContext('2d',{alpha:false});
 const game=$('game'),menu=$('options'),full=$('full'),mute=$('mute');
-import {TAU,STEP,Spin,Trail,impulse} from './spin.js';
+import {TAU,STEP,Spin,Trail,impulse} from './spin.js?v=3';
 const trail=new Trail($('trail'));
 const mod=(a,n)=>(a%n+n)%n;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
