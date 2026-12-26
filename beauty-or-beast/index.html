@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#210636">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Beauty or Beast?</title>
+<link rel="icon" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<main id="game" aria-label="Beauty or Beast">
+<div id="scene">
+<canvas id="play" width="941" height="1672" tabindex="0" role="button" aria-label="Swipe to spin, or press Space. Double tap for the theme menu."></canvas>
+</div>
+<button id="more" aria-label="Open controls and themes" aria-haspopup="dialog" title="Double tap for themes"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+<div id="message" role="status" aria-live="polite"></div>
+</main>
+<dialog id="options" aria-label="Game settings and themes">
+<div class="actions">
+<button id="mute" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg>Mute</button>
+<button id="full" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg>Full screen</button>
+<button id="reload"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>Reload</button>
+<button id="close" aria-label="Close menu"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+</div>
+<div id="grid" aria-label="Choose a theme"></div>
+</dialog>
+<script type="module" src="game.js"></script>
+</body></html>
