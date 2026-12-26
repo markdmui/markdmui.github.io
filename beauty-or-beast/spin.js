@@ -99,22 +99,25 @@ export class Spin {
  }
 }
 
-// Once the real spin has committed to a portrait, pass its centre once,
-// slow almost to the divider, then spring back to the centre on the beat.
-const OUT=.52, BACK=.205;
-export class Rebound {
- constructor(spin) {
-  this.target=Math.round(spin.angle/STEP)*STEP;
+// All endings approach the same divider. Half roll over, half return,
+// with the returns split evenly between the familiar bounce and a quick snap.
+const OUT=.52;
+export class Landing {
+ constructor(spin,roll=Math.random()) {
+  const slot=Math.round(spin.angle/STEP);
   const dir=Math.sign(spin.omega)||Math.sign(spin.angle-spin.origin)||1;
+  this.forward=roll>=.5;
+  this.duration=this.forward ? .40 : (roll<.25 ? .205 : .13);
+  this.target=(slot+(this.forward?dir:0))*STEP;
   this.start=spin.angle;
-  this.edge=this.target+dir*STEP*.455;
+  this.edge=(slot+dir*.455)*STEP;
   this.velocity=spin.omega;
   this.elapsed=0;
   this.done=false;
  }
  advance(dt) {
   this.elapsed+=dt;
-  if(this.elapsed>=OUT+BACK){
+  if(this.elapsed>=OUT+this.duration){
    this.done=true;
    return this.target;
   }
@@ -123,8 +126,10 @@ export class Rebound {
    const t=this.elapsed/OUT;
    return this.start+(this.edge-this.start)*t*t*(3-2*t)+this.velocity*OUT*t*(1-t)**2;
   }
-  const t=(this.elapsed-OUT)/BACK;
-  return this.edge+(this.target-this.edge)*t*t*(2-t);
+  const t=(this.elapsed-OUT)/this.duration;
+  // Creep over the divider, then roll down into the next portrait.
+  const progress=this.forward?t*t*(3-2*t):t*t*(2-t);
+  return this.edge+(this.target-this.edge)*progress;
  }
 }
 

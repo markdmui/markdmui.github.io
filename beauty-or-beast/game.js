@@ -1,7 +1,7 @@
 import {Board,layouts,personality,names,letters} from './art.js?v=2';
 const $=s=>document.getElementById(s),canvas=$('play'),ctx=canvas.getContext('2d',{alpha:false});
 const game=$('game'),menu=$('options'),full=$('full'),mute=$('mute');
-import {TAU,STEP,Spin,Rebound,Trail,impulse} from './spin.js?v=6';
+import {TAU,STEP,Spin,Landing,Trail,impulse} from './spin.js?v=7';
 const trail=new Trail($('trail'));
 const mod=(a,n)=>(a%n+n)%n;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -140,6 +140,7 @@ function turn(a){
  angle=a;slot=i;draw(true)
 }
 function finish(target){
+ landing=null;
  trail.reset();
  angle=mod(target,TAU);slot=position(angle);running=false;
  if(!rotor.fullTurn){
@@ -159,7 +160,7 @@ function finish(target){
  }
  animate(start)
 }
-let rotor,previous,rebound;
+let rotor,previous,landing;
 function dial(){
  const b=canvas.getBoundingClientRect();
  const [x,y,r]=[[468,822,550],[469,972,509],[470,489,451],[467,749,467]][board.t];
@@ -169,8 +170,8 @@ function direction(){
  return rotatingWheel()?0:rotor.angle+(board.t===0?Math.PI:0);
 }
 function begin(){
- // A new swipe can take over even during the final bounce.
- rebound=null;
+ // A new swipe can take over even during the final approach.
+ landing=null;
  if(running)return;
  cancelAnimationFrame(fxFrame);quiet();toast('');
  rotor=new Spin(angle);previous=performance.now();running=true;
@@ -178,12 +179,10 @@ function begin(){
 }
 function coast(now){
  const dt=Math.max(0,Math.min(.05,(now-previous)/1000));previous=now;
- if(rebound){
-  const next=rebound.advance(dt);
-  if(rebound.done||motion.matches){
-   const target=rebound.target;
-   rebound=null;
-   finish(target);return
+ if(landing){
+  const next=landing.advance(dt);
+  if(landing.done||motion.matches){
+   finish(landing.target);return
   }
   if(dt>0)rotor.omega=(next-rotor.angle)/dt;
   rotor.angle=next;
@@ -193,10 +192,9 @@ function coast(now){
  // For reduced motion, compute the same physical landing offscreen.
  const stopped=rotor.advance(motion.matches&&!held?30:dt);
  if(!held&&(stopped||rotor.canLand())){
-  if(motion.matches||!rotor.fullTurn){
-   finish(Math.round(rotor.angle/STEP)*STEP);return
-  }
-  rebound=new Rebound(rotor)
+  if(!rotor.fullTurn){finish(Math.round(rotor.angle/STEP)*STEP);return}
+  landing=new Landing(rotor);
+  if(motion.matches){finish(landing.target);return}
  }
  if(!motion.matches)turn(rotor.angle);
  frame=requestAnimationFrame(coast)
