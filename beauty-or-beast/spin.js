@@ -54,6 +54,8 @@ export function impulse(points,mouse,dial,heading,release) {
 export class Spin {
  constructor(angle) {
   this.angle=angle;
+  this.origin=angle;
+  this.fullTurn=false;
   this.omega=0;
   this.friction=.6;
   this.remaining=0;
@@ -80,6 +82,9 @@ export class Spin {
    const next=w+(catchForce-Math.sign(w||catchForce)*drag)*H;
    this.omega=w*next<0?0:next;
    this.angle+=this.omega*H;
+   // Track the true angle before snapping or wrapping. Rocking back and forth
+   // over the same few portraits cannot add up to a turn.
+   if(Math.abs(this.angle-this.origin)>=TAU)this.fullTurn=true;
   }
   return false;
  }

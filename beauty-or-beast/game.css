@@ -14,7 +14,7 @@ button{border:0;font:inherit;color:inherit;cursor:pointer;touch-action:manipulat
 button:focus-visible,.keyboard canvas:focus-visible{outline:3px solid #fff;outline-offset:-3px}
 #more{display:grid;place-items:center;position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(9px + env(safe-area-inset-top));width:40px;height:40px;color:white;border-radius:50%;background:#160e27a6;backdrop-filter:blur(10px);border:1px solid #fff5;box-shadow:0 1px 6px #0002}
 #more:hover{background:#19082b}
-#message{position:absolute;bottom:8%;background:#1b122af2;border-radius:22px;padding:12px 20px;text-align:center;font-size:15px;max-width:90%}
+#message{position:absolute;bottom:calc(2dvh + env(safe-area-inset-bottom));background:#1b122af2;border-radius:22px;padding:12px 20px;text-align:center;font-size:15px;max-width:90%}
 #message:empty{display:none}
 dialog{margin:auto;padding:12px;width:min(96vw,480px,66dvh);max-width:96vw;max-height:94dvh;border-radius:25px;background:linear-gradient(145deg,#30283c,#17131d);color:white;box-shadow:0 20px 90px #0009;border:1px solid #ffffff36;overscroll-behavior:contain}
 dialog::backdrop{background:#120817ac;backdrop-filter:blur(12px)}
@@ -25,10 +25,17 @@ dialog::backdrop{background:#120817ac;backdrop-filter:blur(12px)}
 .actions #close{border-radius:50%;min-height:40px}
 .actions svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round;width:22px;height:22px}
 #grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#grid h2{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin:4px 1px 2px;font-size:17px;line-height:21px;font-weight:500;letter-spacing:.3px}
+#grid h2:before,#grid h2:after{content:"";height:1px;flex:1;background:#ffffff36}
 #grid button{position:relative;border-radius:11px;aspect-ratio:941/1672;overflow:hidden;padding:0;background:#100c14;outline-offset:1px}
-@media(min-aspect-ratio:1/1) and (max-height:660px){#grid button{aspect-ratio:.85}}
 #grid img{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 50%}
 #grid button[aria-pressed=true]{outline:3px solid var(--accent)}
 #grid button[aria-pressed=true]:after{content:"✓";background:var(--accent);color:#151019;position:absolute;bottom:3px;right:3px;border-radius:50%;width:22px;line-height:22px}
-@media(orientation:landscape) and (max-height:660px){dialog{width:min(94vw,150dvh)}#grid{grid-template-columns:repeat(8,1fr)}}
+@media(orientation:landscape) and (max-height:660px){
+ dialog{width:min(94vw,96dvh);padding:9px}
+ .actions{margin-bottom:5px}.actions button{min-height:44px;font-size:12px;gap:1px}
+ .actions svg{width:18px;height:18px}
+ #grid{gap:6px}#grid h2{margin:1px;font-size:15px;line-height:18px}
+ #grid button{aspect-ratio:auto;height:calc(46dvh - 65px)}
+}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:enter .16s ease-out}@keyframes enter{from{opacity:0;transform:scale(.965)}}}

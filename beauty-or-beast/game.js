@@ -1,7 +1,7 @@
-import {Board,layouts,personality,names,letters} from './art.js';
+import {Board,layouts,personality,names,letters} from './art.js?v=2';
 const $=s=>document.getElementById(s),canvas=$('play'),ctx=canvas.getContext('2d',{alpha:false});
 const game=$('game'),menu=$('options'),full=$('full'),mute=$('mute');
-import {TAU,STEP,Spin,Trail,impulse} from './spin.js?v=3';
+import {TAU,STEP,Spin,Trail,impulse} from './spin.js?v=4';
 const trail=new Trail($('trail'));
 const mod=(a,n)=>(a%n+n)%n;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -66,7 +66,7 @@ function activate(touch=false){
 function settings(){
  mute.setAttribute('aria-pressed',prefs.mute);$('waves').setAttribute('d',prefs.mute?'M16 9l6 6M16 15l6-6':'M16 8Q20 12 16 16M19 5Q26 12 19 19');
  full.setAttribute('aria-pressed',!!isFull());
- for(const b of $('grid').children)b.setAttribute('aria-pressed',Number(b.dataset.id)===prefs.id)
+ for(const b of $('grid').querySelectorAll('button'))b.setAttribute('aria-pressed',Number(b.dataset.id)===prefs.id)
 }
 for(let event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,settings);
 if(prefs.full&&document.fullscreenEnabled&&navigator.userActivation?.isActive)requestFull();
@@ -100,7 +100,12 @@ $('more').onclick=open;$('close').onclick=()=>menu.close();
 menu.addEventListener('click',e=>{if(e.target===menu){const b=menu.getBoundingClientRect();if(e.clientX<b.x||e.clientX>b.right||e.clientY<b.y||e.clientY>b.bottom)menu.close()}});
 menu.onclose=()=>{if(document.activeElement===document.body)canvas.focus({preventScroll:true})};
 document.oncontextmenu=e=>{e.preventDefault();open()};
-for(const i of [2,3,6,7,10,11,14,15]){
+for(const i of [2,6,10,14,3,7,11,15]){
+ if(i===2||i===3){
+  const title=document.createElement('h2');
+  title.textContent=i===2?'Ladies':'Gentlemen';
+  $('grid').append(title)
+ }
  const btn=document.createElement('button'),im=new Image();
  const title=layouts[i>>2]+', '+(i%2?'men':'women');
  im.src='assets/'+i+'-thumb.webp';im.alt='';im.draggable=false;
@@ -116,11 +121,14 @@ async function select(id){
  cancelAnimationFrame(frame);cancelAnimationFrame(fxFrame);quiet();running=false;drag=null;trail.reset();
  clearTimeout(oneTap);lastTap=null;
  board=new Board(id,im);prefs.id=id;save();settings();angle=0;slot=board.slot;
- if(sound)decodeBank(board.t);draw(false);canvas.dataset.theme=id
+ if(sound)decodeBank(board.t);toast('');canvas.setAttribute('aria-label',idleLabel);draw(false);canvas.dataset.theme=id
 }
-function draw(moving,pulse=0){
- board.draw(ctx,angle,slot,moving,pulse);
- canvas.dataset.phase=moving?'spinning':'ready';canvas.dataset.slot=slot;canvas.dataset.rank=personality(board.t,slot);
+const idleLabel=canvas.getAttribute('aria-label');
+function draw(moving,pulse=0,pending=moving){
+ board.draw(ctx,angle,slot,pending,pulse,pending&&!moving);
+ canvas.dataset.phase=moving?'spinning':'ready';canvas.dataset.slot=slot;
+ if(pending)delete canvas.dataset.rank;
+ else canvas.dataset.rank=personality(board.t,slot);
  canvas.dataset.angle=angle
 }
 function rotatingWheel(){return board.t===1||board.t===3}
@@ -134,6 +142,12 @@ function turn(a){
 function finish(target){
  trail.reset();
  angle=mod(target,TAU);slot=position(angle);running=false;
+ if(!rotor.fullTurn){
+  draw(false,0,true);
+  canvas.setAttribute('aria-label',idleLabel);
+  toast('Spin again. One full turn needed.');
+  return
+ }
  const rank=personality(board.t,slot);
  cue(rank);canvas.setAttribute('aria-label',names[rank]+'. Swipe to spin again. Double tap for themes.');
  const start=performance.now(),duration=motion.matches?0:rank===0?1450:rank>=4?870:610;
@@ -155,7 +169,7 @@ function direction(){
 }
 function begin(){
  if(running)return;
- cancelAnimationFrame(fxFrame);quiet();
+ cancelAnimationFrame(fxFrame);quiet();toast('');
  rotor=new Spin(angle);previous=performance.now();running=true;
  frame=requestAnimationFrame(coast);
 }

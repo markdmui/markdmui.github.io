@@ -56,6 +56,38 @@ function arrow(c,x,y,angle,color){
 }
 // Wheel numbering always runs clockwise, including the upright duplicates.
 export function personality(type,slot){return (slot+(type===1?5:0)+12)%6}
+// Clip six stickers along their cream edges in the original men's artwork.
+// Each sprite orbits twice on the record, without rolling with the grooves.
+const stickers=[
+ [377, 959, 169, 212, 'M519,962 508,959 493,959 484,961 468,969 440,968 423,974 407,986 397,1005 385,1021 379,1038 377,1069 381,1086 381,1096 386,1108 380,1136 384,1141 433,1165 451,1170 471,1168 478,1159 487,1158 493,1153 496,1147 495,1126 512,1093 513,1078 525,1060 528,1043 527,1036 538,1026 545,1011 545,994 539,979 529,968Z'],
+ [559, 365, 167, 191, 'M698,372 686,369 676,370 663,365 650,365 637,370 613,370 600,376 590,386 585,396 577,400 568,412 565,428 565,443 567,448 565,462 568,472 567,482 569,493 559,504 560,512 593,539 618,554 632,555 637,552 646,537 663,537 672,531 675,526 677,513 697,481 699,464 713,453 716,440 724,429 724,414 722,409 713,401 713,388 707,378Z'],
+ [683, 489, 175, 190, 'M798,490 757,491 734,504 723,504 716,507 706,518 704,526 696,536 695,544 686,556 686,564 683,569 683,582 689,594 689,603 693,613 703,622 713,626 717,647 726,663 737,673 749,678 764,678 774,674 814,636 824,634 831,629 840,616 841,600 845,593 852,587 856,578 857,568 850,552 851,544 848,536 835,522 824,517 820,505 811,496Z'],
+ [724, 660, 197, 184, 'M845,660 832,661 822,667 815,665 797,667 789,671 782,678 778,687 761,693 753,702 746,701 736,707 731,716 731,725 729,728 729,740 731,744 725,751 724,764 732,775 732,783 737,790 754,800 761,815 778,834 793,842 818,842 848,827 861,817 876,817 884,811 891,810 900,805 908,797 913,787 913,772 920,759 920,750 917,744 917,728 912,720 907,717 907,709 904,701 897,694 884,691 880,680 870,670 859,669 853,663Z'],
+ [672, 839, 194, 158, 'M674,885 672,890 672,910 681,927 689,934 691,947 705,960 708,970 718,981 737,992 753,996 776,996 801,988 834,989 851,983 863,969 865,962 864,946 847,917 854,902 852,895 854,883 851,876 840,868 836,860 831,856 823,854 812,856 801,848 780,840 756,839 736,845 720,854 703,870 698,865 690,866 684,872 682,880Z'],
+ [181, 361, 187, 200, 'M264,362 224,375 219,380 218,385 209,394 207,404 198,413 195,422 187,423 181,428 181,435 193,457 189,466 189,479 196,494 204,498 208,506 219,509 226,519 241,526 274,555 285,560 307,559 318,555 327,546 330,540 328,526 335,516 333,504 338,496 351,496 362,488 366,479 366,464 361,450 342,431 345,424 343,414 335,408 323,407 322,394 319,390 312,387 312,382 308,374 300,366 292,362Z']
+];
+function vinylSprites(disc,src){
+ const sheen=disc.createConicGradient(.31,472,472);
+ for(let j=0;j<2;j++){
+  for(const [offset,color] of [[0,'#100f11'],[.18,'#211f21'],[.29,'#544f4e'],[.39,'#242224'],[.58,'#111013'],[.71,'#1c1a1d'],[.76,'#302e30'],[.87,'#141316']]){
+   sheen.addColorStop((j+offset)/2,color)
+  }
+ }
+ sheen.addColorStop(1,'#100f11');
+ circle(disc,472,472,463);fill(disc,sheen);
+ for(let r=153;r<461;r+=2.2){
+  circle(disc,472,472,r);line(disc,'#0005',1.15);
+  circle(disc,472,472,r+.95);line(disc,'#fff1',.8)
+ }
+ cut(disc,472,472,151,src,466,746,151);
+ return stickers.map(([x,y,w,h,outline])=>{
+  const sprite=layer(w+6,h+6);
+  sprite.translate(3-x,3-y);
+  sprite.clip(new Path2D(outline));
+  sprite.drawImage(src,0,0);
+  return sprite.canvas
+ })
+}
 export class Board{
  constructor(id,image){
   this.id=id;this.t=id>>2;this.m=id%2;this.slot=this.t===0?6:0;
@@ -94,17 +126,20 @@ export class Board{
   }else{
    const disc=layer(944,944);
    circle(disc,472,472,471);fill(disc,'#151316');
+   if(this.m)this.faces=vinylSprites(disc,s);
+   else{
    cut(disc,472,472,464,s,467,749,464);
    // Fill the space behind the fixed stylus with the opposite copy of the same face.
    disc.save();path(disc,[[427,0],[506,0],[491,46],[472,76],[450,49]]);disc.clip();
    disc.fillStyle="#171517";disc.fillRect(390,0,164,94);disc.drawImage(s,405,965,123,68,404,36,123,68);
    disc.save();disc.beginPath();disc.rect(400,0,145,22);disc.clip();
    spin(disc,472,472,.25);disc.drawImage(s,5,-277);disc.restore();disc.restore();
+   }
    circle(disc,472,472,465);line(disc,'#161418',9);
    this.record=disc.canvas;
   }
  }
- draw(c,r,slot,moving=false,pulse=0){
+ draw(c,r,slot,moving=false,pulse=0,short=false){
   c.drawImage(this.base.canvas,0,0);
   const t=this.t,ref=this.src;
   c.save();
@@ -130,14 +165,21 @@ export class Board{
   }
   if(t===3){
    c.save();spin(c,467,749,r);c.drawImage(this.record,-5,277);c.restore();
+   if(this.faces){
+    for(let i=0;i<12;i++){
+     const a=r+i*step,face=this.faces[i%6];
+     const w=face.width*.87,h=face.height*.87;
+     c.drawImage(face,467+357*Math.sin(a)-w/2,749-357*Math.cos(a)-h/2,w,h)
+    }
+   }
    path(c,[[402,245],[513,245],[519,285],[467,360],[417,291]]);c.clip();c.drawImage(ref,0,0)
   }
   c.restore();
-  if(moving||slot%6!==this.slot%6)this.reveal(c,slot,moving,pulse);
+  if(moving||slot%6!==this.slot%6)this.reveal(c,slot,moving,pulse,short);
   if(t===2){c.save();spin(c,470,489,r);arrow(c,470,32,0,'#dfff00');c.restore()}
   if(!moving&&pulse>0)this.celebrate(c,slot,pulse);
  }
- reveal(c,slot,moving,pulse){
+ reveal(c,slot,moving,pulse,short){
   const t=this.t,s=this.src,m=this.m,p=personality(t,slot);
   let [sx,sy]=centers[t][slot];
   if(t===1&&slot===0)[sx,sy]=centers[t][6];
@@ -176,6 +218,7 @@ export class Board{
    if(moving)label(c,'?',470,y,200,275,'#fff');
    else{cut(c,470,y,220,s,sx,sy,[84,80,78,91,81,84][p]);circle(c,470,y,221);line(c,'#15041d',9)}
    c.translate(470,1404);c.rotate(-.078);c.transform(1,0,-.17,1,0,0);
+   if(short){c.restore();return}
    const txt=moving?'SPINNING':(p===5?(m?'TROLL!':'HAG!'):caption.toUpperCase());
    label(c,txt,3,13,746,152,'#b52ae7','900','Impact,Arial,sans-serif','#0f031a',29);
    label(c,txt,0,0,746,152,'#e6ff04','900','Impact,Arial,sans-serif','#0f031a',18);
