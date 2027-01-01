@@ -73,7 +73,7 @@ async function lock() {
   await send();
   if (box.some(i => !i.sent)) { tell('Not locked: ' + unsentText() + '. Connect, then lock.'); return; }
   quiet = true; remember = false;
-  for (const k of ['remember', 'box', 'draft', 'cur']) localStorage.removeItem(KEY + k);
+  for (const k of ['remember', 'box', 'draft', 'cur', 'pins', 'titles']) localStorage.removeItem(KEY + k);
   localStorage.removeItem('noteCloud4.v1');
   await db('readwrite', s => s.clear()).catch(() => {});
   location.reload();
@@ -341,6 +341,8 @@ function status() {
 
 /* ---------- STATE, SEARCH, SORT: same rules as Notes desktop ---------- */
 let coll = load('coll', 'all'), cat = [load('cat', '')].map(c => CATS.includes(c) ? c : '')[0], q = '', terms = [], rx = null, hits = [], cur = null, pair = null, editing = null, viewer = load('viewer', true), zoom = load('zoom', 1), shown = 0;
+// Pinned results stay on top of every list, and some results show only their title. Kept per remembered computer.
+let pins = remember ? load('pins', []) : [], titles = new Set(remember ? load('titles', []) : []);
 let panel = 1; // 0 left panel, 1 results, 2 note
 const COLL = { all: ['All notes', () => true], fav: ['Favourites', n => n.fav], recent: ['Recently added', n => n.added > Date.now() - 14 * 864e5] };
 for (const id of ['scope', 'mode', 'sort']) { $('#' + id).selectedIndex = load(id, 0); $('#' + id).onchange = e => { save(id, e.target.selectedIndex); e.target.blur(); $('#list').scrollTop = 0; refresh(); }; }
@@ -363,6 +365,7 @@ const SORT = [(a, b) => a.ord - b.ord, (a, b) => b.mod - a.mod, (a, b) => !a.az 
 function refresh(keep) {
   parse(); const found = all.filter(match);
   hits = found.filter(n => COLL[coll][1](n) && (!cat || n.cat === cat)).sort(SORT[$('#sort').selectedIndex]);
+  if (pins.length) hits = [...new Set([...pins.map(k => byKey.get(k)).filter(Boolean), ...hits])];
   drawNav(found); drawList(); status();
   if (editing) return position();
   if (!keep && !pair && hits.length && !hits.includes(cur)) pick(hits[0], 'quiet'); else { drawNote(keep); position(); }
@@ -372,10 +375,11 @@ function refresh(keep) {
 function drawNav(found) {
   const inCat = found.filter(n => !cat || n.cat === cat), inColl = found.filter(COLL[coll][1]);
   const row = (k, v, name, count, on) => `<div class="nav${on ? ' sel' : ''}" data-${k}="${esc(v)}">${esc(name)}<span>${count}</span></div>`;
-  $('#nav').innerHTML = '<h2>YOUR COLLECTION</h2><div>' + Object.entries(COLL).map(([k, [name, f]]) => row('coll', k, name, inCat.filter(f).length, k === coll)).join('') + '</div><h2>CATEGORIES</h2><div>'
+  $('#nav').innerHTML = '<h2 class="go" title="Reset search and filters">YOUR COLLECTION</h2><div>' + Object.entries(COLL).map(([k, [name, f]]) => row('coll', k, name, inCat.filter(f).length, k === coll)).join('') + '</div><h2>CATEGORIES</h2><div>'
     + row('cat', '', 'All categories', inColl.length, !cat) + CATS.map(c => row('cat', c, c, inColl.filter(n => n.cat === c).length, c === cat)).join('') + '</div>';
 }
 $('#nav').onclick = async e => {
+  if (e.target.closest('.go')) { if (await leaveEdit()) resetAll(); return; }
   const d = e.target.closest('.nav'); if (!d || !await leaveEdit()) return;
   if ('coll' in d.dataset) { coll = d.dataset.coll; save('coll', coll); } else { cat = d.dataset.cat; save('cat', cat); }
   panel = 0; $('#list').scrollTop = 0; refresh();
@@ -395,6 +399,7 @@ function preview(n, room) {
 }
 const waitLabel = n => !n.pend || n.pend.gone ? '' : n.pend.sent ? 'Waiting for desktop' : 'Not sent yet';
 function rowHtml(n, i, room) {
+  if (titles.has(n.key)) return `<div class="row${n.fav ? ' star' : ''}${isSel(n) ? ' sel' : ''}" data-i="${i}"><div class="t">${hl(flat(n.title) || 'Untitled')}</div>${waitLabel(n) ? `<div class="m"><i>${waitLabel(n)}</i></div>` : ''}</div>`;
   const p = preview(n, room); let prev = hl(p.prev);
   if (p.lead) { const w = p.prev.split(' '); prev = '<b>' + hl(w.slice(0, 5).join(' ')) + '</b> ' + hl(w.slice(5).join(' ')); }
   const wait = waitLabel(n);
@@ -416,7 +421,25 @@ $('#list').onclick = async e => {
   if (two && cur && n !== cur) { pair = [cur, n]; marks(); drawNote(); return; }
   pick(n);
 };
-function resetAll() { q = $('#q').value = ''; coll = 'all'; cat = ''; save('coll', coll); save('cat', cat); refresh(); }
+function resetAll() { clearTimeout(timer); q = $('#q').value = ''; coll = 'all'; cat = ''; save('coll', coll); save('cat', cat); for (const id of ['scope', 'mode']) { $('#' + id).selectedIndex = 0; save(id, 0); } $('#list').scrollTop = 0; refresh(); }
+/* Right-click a result: the same menu as Notes desktop. */
+const menu = $('#menu'), closeMenu = () => { menu.hidden = true; };
+$('#list').oncontextmenu = e => {
+  const d = e.target.closest('.row'); if (!d) return; e.preventDefault();
+  const key = hits[d.dataset.i].key, pinned = pins.includes(key);
+  menu.innerHTML = `<button role="menuitem" data-do="pin">${pinned ? 'Unpin from top' : 'Pin to top'}</button><button role="menuitemcheckbox" aria-checked="${titles.has(key)}" data-do="title" class="${titles.has(key) ? 'on' : ''}">Show title only</button>`;
+  menu.dataset.key = key; menu.hidden = false;
+  menu.style.left = Math.min(e.clientX, innerWidth - menu.offsetWidth - 4) + 'px'; menu.style.top = Math.min(e.clientY, innerHeight - menu.offsetHeight - 4) + 'px';
+};
+menu.onclick = e => {
+  const what = e.target.closest('button')?.dataset.do, key = menu.dataset.key; if (!what) return; closeMenu();
+  if (what === 'pin') pins = pins.includes(key) ? pins.filter(k => k !== key) : [key, ...pins]; else if (!titles.delete(key)) titles.add(key);
+  if (remember) { save('pins', pins); save('titles', [...titles]); }
+  refresh(true);
+};
+menu.oncontextmenu = e => e.preventDefault();
+addEventListener('pointerdown', e => { if (!menu.contains(e.target)) closeMenu(); }, true);
+addEventListener('wheel', closeMenu, { passive: true }); addEventListener('blur', closeMenu);
 function marks() { for (const d of $('#list').querySelectorAll('.row')) d.classList.toggle('sel', isSel(hits[d.dataset.i])); position(); }
 function position() { $('#pos').textContent = `${hits.indexOf(cur) + 1} / ${hits.length}`; }
 function reveal() { const i = hits.indexOf(cur); if (i < 0) return; if (i >= shown) more(i + 20); $('#list').querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }); }
@@ -441,13 +464,22 @@ function show(blocks) {
 const starHtml = n => `<button data-star="${esc(n.key)}" class="st" aria-label="Favourite">${n.fav ? '★' : '☆'}</button>`;
 const block = i => { const n = master[i], w = waitLabel(n); return `<div class="block${n === cur ? ' sel' : ''}" data-m="${i}"><div class="strip">${w ? `<i>${w}</i>` : ''}<span>${n.date}</span>${starHtml(n)}</div><div class="body">${show(n.blocks)}</div></div>`; };
 let from = 0, to = 0;
+// Above the buttons: the active note's title in the Viewer, its category, title and keywords as a single note.
+function drawHead() {
+  const w = cur && waitLabel(cur);
+  $('#head').innerHTML = !cur || pair ? '' : viewer ? `<h2>${hl(flat(cur.title))}</h2>`
+    : `<div class="cat">${esc(cur.cat)}</div><h3>${hl(cur.title)}</h3><div class="chips">${cur.kw.map(k => `<button data-k="${esc(k)}">${esc(k)}</button>`).join('')}<span class="d">${w ? `<i>${w}</i>` : ''}<span>${cur.date}</span>${starHtml(cur)}</span></div>`;
+}
+// Save turns blue while there is something to save.
+function cue() { $('#tools [data-a=save]')?.classList.toggle('cue', isDirty()); }
 function tools() {
   const t = $('#tools'), size = '<span class="gap"></span><button data-a="less" aria-label="Smaller text">A−</button><button data-a="bigger" aria-label="Larger text">A+</button>';
   if (editing) {
     t.innerHTML = (editing.lock ? '<span class="why">This note’s formatting can only be edited at your desk</span>' : '<button data-a="b" title="Ctrl+B"><b>B</b></button><button data-a="i" title="Ctrl+I"><em>I</em></button><button data-a="ul">• List</button><button data-a="ol">1. List</button>')
-      + size + '<span class="gap"></span><button data-a="cancel" title="Esc">Cancel</button><button data-a="save" class="on" title="Ctrl+S">Save</button>';
+      + size + '<span class="gap"></span><button data-a="cancel" title="Esc">Cancel</button><button data-a="save" title="Ctrl+S">Save</button>';
     return;
   }
+  drawHead();
   t.innerHTML = (pair ? '<button data-a="unpair" title="Esc">Back to one note</button>'
     : `<button data-a="viewer" class="${viewer ? 'on' : ''}" title="V">Note Viewer</button><button data-a="single" class="${viewer ? '' : 'on'}" title="V">Single note</button><span class="gap"></span>${cur?.pend && !cur.pend.gone ? `<button data-a="undo">${cur.pend.change?.new || cur.pend.phone ? 'Delete' : 'Undo change'}</button>` : ''}${cur && !cur.pend?.phone ? '<button data-a="edit" title="Enter">Edit</button>' : ''}`) + size;
 }
@@ -462,9 +494,8 @@ function drawNote(keep) {
     let h = ''; for (let k = from; k < to; k++) h += block(k); r.innerHTML = h;
     r.scrollTop = r.querySelector('.sel').offsetTop + (typeof was === 'number' ? y - was : 0); fill();
   } else {
-    const w = waitLabel(cur);
     r.className = 'one';
-    r.innerHTML = `<div class="block"><div class="cat">${esc(cur.cat)}</div><h3>${hl(cur.title)}</h3><div class="chips">${cur.kw.map(k => `<button data-k="${esc(k)}">${esc(k)}</button>`).join('')}<span class="d">${w ? `<i>${w}</i>` : ''}<span>${cur.date}</span>${starHtml(cur)}</span></div><div class="body">${show(cur.rest)}</div></div>`;
+    r.innerHTML = `<div class="block"><div class="body">${show(cur.rest)}</div></div>`;
     r.scrollTop = keep ? y : 0;
   }
 }
@@ -476,7 +507,7 @@ function fill() {
 }
 $('#read').onscroll = fill;
 async function toggleStar(n) { if (n.pend?.phone) return; const key = n.key, why = await change(n, { favourite: !n.fav }); if (why) tell(why); cur = byKey.get(cur?.key) ?? cur; refresh(true); reveal(); return key; }
-$('#read').onclick = e => {
+$('#head').onclick = $('#read').onclick = e => {
   if (editing || e.target.closest('a')) return; panel = 2;
   const s = e.target.closest('[data-star]'); if (s) { toggleStar(byKey.get(s.dataset.star)); return; }
   const k = e.target.dataset.k; if (k) { q = $('#q').value = k.includes(' ') ? `"${k}"` : k; $('#list').scrollTop = 0; refresh(); return; }
@@ -484,7 +515,7 @@ $('#read').onclick = e => {
   const n = master[b.dataset.m]; if (n === cur) return;
   choose(n); for (const x of $('#read').children) x.classList.toggle('sel', x === b); tools(); marks(); reveal();
 };
-$('#read').ondblclick = e => { if (editing || pair || e.target.closest('a,button') || !e.target.closest('.block')) return; startEdit(cur); };
+$('#head').ondblclick = $('#read').ondblclick = e => { if (editing || pair || !cur || e.target.closest('a,button') || !e.target.closest('.block,h2,h3')) return; startEdit(cur); };
 $('#tools').onmousedown = e => { if (editing && e.target.closest('button')) e.preventDefault(); }; // Keep the text selection.
 $('#tools').onclick = e => {
   const b = e.target.closest('button'), a = b?.dataset.a; if (!a) return; if (!editing) b.blur();
@@ -556,7 +587,8 @@ function startEdit(n, draft) {
   editing = { key: n?.key ?? null, isNew, lock: !!n?.lock, start };
   const now = draft ?? start, r = $('#read'), cats = CATS.includes(now.cat) ? CATS : [now.cat, ...CATS];
   r.className = 'write';
-  r.innerHTML = `<div id="meta"><select id="ecat" aria-label="Category">${cats.map(c => `<option${c === now.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><input id="ekw" placeholder="Add keywords comma separated" spellcheck="false" autocomplete="off" value="${esc(now.kw.join(', '))}"></div><div id="pad" class="text" ${editing.lock ? '' : 'contenteditable="true"'} spellcheck="false">${editing.lock ? show(n.blocks) : toHtml(now.blocks)}</div>`;
+  $('#head').innerHTML = `<div id="meta"><select id="ecat" aria-label="Category">${cats.map(c => `<option${c === now.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><input id="ekw" placeholder="Add keywords comma separated" spellcheck="false" autocomplete="off" value="${esc(now.kw.join(', '))}"></div>`;
+  r.innerHTML = `<div id="pad" class="text" ${editing.lock ? '' : 'contenteditable="true"'} spellcheck="false">${editing.lock ? show(n.blocks) : toHtml(now.blocks)}</div>`;
   const pad = $('#pad');
   if (!editing.lock) {
     document.execCommand('defaultParagraphSeparator', false, 'div');
@@ -565,14 +597,14 @@ function startEdit(n, draft) {
     if (isNew) pad.dataset.empty = 'First line becomes the title';
     const hint = () => pad.classList.toggle('blank', isNew && !pad.textContent && !pad.querySelector('li')); pad.addEventListener('input', hint); hint();
   }
-  r.oninput = () => { clearTimeout(draftTimer); draftTimer = setTimeout(keepDraft, 400); };
-  tools(); marks();
+  $('#note').oninput = () => { cue(); clearTimeout(draftTimer); draftTimer = setTimeout(keepDraft, 400); };
+  tools(); cue(); marks();
   if (!editing.lock) { pad.focus(); if (isNew || draft) { getSelection().selectAllChildren(pad); getSelection().collapseToEnd(); } } else $('#ekw').focus();
   r.scrollTop = 0; pad.scrollTop = 0;
 }
 let draftTimer;
 function keepDraft() { if (editing && remember && isDirty()) save('draft', { key: editing.key, ...formState() }); }
-function endEdit() { clearTimeout(draftTimer); editing = null; $('#read').oninput = null; localStorage.removeItem(KEY + 'draft'); document.activeElement.blur(); }
+function endEdit() { clearTimeout(draftTimer); editing = null; $('#note').oninput = null; localStorage.removeItem(KEY + 'draft'); document.activeElement.blur(); }
 function format(a) { $('#pad')?.focus(); document.execCommand({ b: 'bold', i: 'italic', ul: 'insertUnorderedList', ol: 'insertOrderedList' }[a]); }
 let savingNow = false;
 async function saveEdit() {
@@ -628,6 +660,12 @@ async function step(d) {
 }
 addEventListener('keydown', e => {
   if (!$('#lock').hidden) return;
+  if (!menu.hidden) {
+    const b = [...menu.children], i = b.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); b[(i + (e.key === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + b.length) % b.length].focus(); return; }
+    if (e.key === 'Enter' && i >= 0) return;
+    closeMenu(); if (e.key === 'Escape') { e.preventDefault(); return; }
+  }
   const k = e.key, c = k.toLowerCase(), typing = e.target.matches?.('input,textarea,select,[contenteditable=true]'), open = !$('#cover').hidden;
   if (answer) { if (k === 'Escape') { e.preventDefault(); answer('keep'); } return; }
   if (k === 'F9' || open && (k === 'Escape' || k === 'Enter')) { e.preventDefault(); keys(!open); return; }
@@ -652,11 +690,22 @@ addEventListener('keydown', e => {
 });
 function glow() { [$('#nav'), $('#list'), $('#read')][panel].animate([{ opacity: .55 }, { opacity: 1 }], { duration: 180 }); }
 
-const width = w => document.documentElement.style.setProperty('--rw', w + 'px');
+/* The divider is kept as a share of the window, so both panels follow its size. */
+const SIDE = 209; // Left panel and the two gaps.
+const split = s => { const r = document.documentElement.style; r.setProperty('--ra', s * 100 + 'fr'); r.setProperty('--rb', (1 - s) * 100 + 'fr'); };
+// The search options share the top row only while they fit beside the buttons, like Notes desktop.
+let listWidth = 0;
+function fit() {
+  const mid = $('#mid'), opts = $('#opts'), narrow = mid.offsetWidth < 420 || innerWidth < 1300 || $('#btns').offsetWidth + 8 > $('#note').offsetWidth;
+  $('#app').classList.toggle('narrow', narrow);
+  if (narrow !== (opts.parentNode === mid)) narrow ? $('#box').after(opts) : $('#top').before(opts);
+  if (listWidth !== mid.offsetWidth) { listWidth = mid.offsetWidth; if (started) drawList(); }
+}
+new ResizeObserver(fit).observe($('#mid')); addEventListener('resize', () => { closeMenu(); fit(); });
 $('#split').onpointerdown = e => {
   const s = e.currentTarget, a = $('#mid').getBoundingClientRect().left; s.setPointerCapture(e.pointerId);
-  s.onpointermove = v => { const w = Math.max(380, Math.min(innerWidth - a - 480, v.clientX - a)); width(w); save('rw', w); };
-  s.onpointerup = s.onpointercancel = () => { s.onpointermove = s.onpointerup = null; drawList(); };
+  s.onpointermove = v => { const all = $('main').clientWidth - SIDE, share = Math.max(280, Math.min(all - 395, v.clientX - a)) / all; split(share); save('share', share); };
+  s.onpointerup = s.onpointercancel = () => { s.onpointermove = s.onpointerup = null; };
 };
 
 /* ---------- START AND KEEP UP TO DATE ---------- */
@@ -700,7 +749,7 @@ addEventListener('online', () => update(true));
 setInterval(() => { if (!document.hidden) update(); }, 120000);
 if ('serviceWorker' in navigator && !LOCAL) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-width(load('rw', 500)); applyZoom(); theme(load('dark', false));
+{ const all = $('main').clientWidth - SIDE; split(load('share', 0) || Math.max(280, Math.min(all - 395, load('rw', 500))) / all); } fit(); applyZoom(); theme(load('dark', false));
 (async () => {
   if (remember) {
     try {

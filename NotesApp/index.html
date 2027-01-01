@@ -10,8 +10,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{--bg:#fafafa;--panel:#fff;--ink:#223247;--head:#000;--muted:#64748b;--soft:#707070;--line:#dce3eb;--rule:#d8dce0;--hover:#f5f5f5;--sel:#f2f2f2;--selline:#d0d0d0;--block:#f6f8f9;--input:#fff;--btn:#fff;--btnline:#dce3eb;--on:#f0f0f0;--mark:#fcf3d2;--accent:#2b7ab5;--thumb:#e0e0e0}
-.dark{--bg:#181a1c;--panel:#222427;--ink:#e9ebee;--head:#f4f5f6;--muted:#a3a8ae;--soft:#a3a8ae;--line:#222427;--rule:#3a3d41;--hover:#212529;--sel:#2a3036;--selline:#4a5159;--block:#2a3036;--input:#2e3034;--btn:#242628;--btnline:#242628;--on:#2f363d;--mark:#5a5026;--accent:#6ea4d2;--thumb:#44474b;color-scheme:dark}
+:root{--bg:#fafafa;--panel:#fff;--ink:#223247;--head:#000;--muted:#64748b;--soft:#707070;--line:#dce3eb;--rule:#d8dce0;--hover:#f5f5f5;--sel:#f2f2f2;--selline:#d0d0d0;--block:#f6f8f9;--input:#fff;--btn:#fff;--btnline:#dce3eb;--on:#f0f0f0;--mark:#fcf3d2;--accent:#2b7ab5;--thumb:#e0e0e0;--cue:#d6ebff}
+.dark{--bg:#181a1c;--panel:#222427;--ink:#e9ebee;--head:#f4f5f6;--muted:#a3a8ae;--soft:#a3a8ae;--line:#222427;--rule:#3a3d41;--hover:#212529;--sel:#2a3036;--selline:#4a5159;--block:#2a3036;--input:#2e3034;--btn:#242628;--btnline:#242628;--on:#2f363d;--mark:#5a5026;--accent:#6ea4d2;--thumb:#44474b;--cue:#324351;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
@@ -24,11 +24,13 @@ button.on{background:var(--on);border-color:var(--selline);font-weight:600}
 button:focus-visible,select:focus-visible{border-color:var(--accent)}
 [hidden]{display:none!important}
 
-header,main{display:grid;grid-template-columns:180px 20px var(--rw,500px) 9px minmax(395px,1fr);min-height:0}
+header,main{display:grid;grid-template-columns:180px 20px minmax(280px,var(--ra,1fr)) 9px minmax(395px,var(--rb,1fr));min-height:0}
 header{align-items:center}
 h1{font-size:30px;line-height:1.2;font-weight:600;margin:0;color:var(--head)}
-#opts{grid-column:3;display:flex;gap:8px;justify-content:flex-end}
-select{width:118px;height:34px;padding:0 6px;font-size:12px;background:var(--btn);border:1px solid var(--btnline);border-radius:2px;cursor:pointer}
+#opts{grid-column:3;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+#mid #opts{margin-top:-4px}
+.narrow #top{grid-column:3/6}
+select{width:112px;height:34px;padding:0 6px;font-size:11.5px;background:var(--btn);border:1px solid var(--btnline);border-radius:2px;cursor:pointer}
 /* No room beside the buttons: #stamp drops into the gap below them, never over the sort box. */
 #top{grid-column:5;display:flex;flex-flow:row-reverse wrap;align-items:center;align-content:flex-start;gap:4px 6px;height:28px}
 #btns{display:flex;gap:6px;margin-left:8px}
@@ -37,22 +39,23 @@ select{width:118px;height:34px;padding:0 6px;font-size:12px;background:var(--btn
 #top #new{background:var(--on);margin-left:8px;padding:0 20px}
 
 ::-webkit-scrollbar{width:12px}::-webkit-scrollbar-thumb{border:5px solid transparent;background:var(--thumb);background-clip:padding-box;min-height:40px}
-nav{overflow:auto;scrollbar-width:none}
+nav{overflow:auto}
 nav h2{font-size:10px;font-weight:600;color:var(--muted);margin:8px 0 10px 10px;letter-spacing:.02em}
 nav h2+div{margin-bottom:18px}
+nav h2.go{cursor:pointer}nav h2.go:hover{text-decoration:underline}
 .nav{display:flex;justify-content:space-between;align-items:center;height:31px;margin-bottom:3px;padding:0 10px 0 12px;border-left:2px solid transparent;cursor:pointer;color:var(--head)}
 .nav span{font-size:11px;color:var(--muted)}
 .nav:hover{background:var(--hover)}
 .nav.sel{background:var(--sel);border-color:var(--selline)}
 
-#mid{grid-column:3;display:grid;grid-template-rows:auto 1fr;gap:12px;min-height:0}
-#box{display:flex;align-items:center;background:var(--input);border:1px solid var(--line);border-radius:2px;height:48px;padding:3px}
+#mid{grid-column:3;display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+#box{flex:none;display:flex;align-items:center;background:var(--input);border:1px solid var(--line);border-radius:2px;height:48px;padding:3px}
 #q{flex:1;min-width:0;border:0;background:none;font-size:15px;padding:0 11px}
 #q::placeholder{color:var(--muted)}
 #pos{font-size:11px;color:var(--muted);margin:0 4px 0 8px;white-space:nowrap}
 #clear{border:0;background:none;height:100%;padding:0 10px}
 #list,#read{overflow:auto;overflow-anchor:none;min-height:0}
-#list{padding-right:6px}
+#list{flex:1;padding-right:6px}
 .row{padding:15px;margin-bottom:5px;border-left:2px solid transparent;cursor:pointer;position:relative}
 .row:hover{background:var(--hover)}
 .row.sel{background:var(--sel);border-color:var(--selline)}
@@ -70,9 +73,19 @@ mark{background:var(--mark);color:inherit}
 #none b{font-size:19px;font-weight:600;display:block;margin-bottom:18px}
 #none button{padding:8px 13px}
 #split{grid-column:4;cursor:col-resize}
+#menu{position:fixed;z-index:4;min-width:128px;background:var(--input);border:1px solid var(--line);border-radius:2px}
+.dark #menu{border-color:var(--rule)}
+#menu button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;height:34px;padding:0 14px;border:0;border-radius:0;background:none;font-size:12px}
+#menu button:focus,#menu button:hover{background:var(--sel)}
+#menu .on{font-weight:400}
+#menu .on::after{content:"";width:9px;height:5px;border:solid #777;border-width:0 0 1.2px 1.2px;transform:translateY(-2px) rotate(-45deg)}
 
-#note{grid-column:5;background:var(--panel);border:1px solid var(--line);border-radius:4px;display:grid;grid-template-rows:auto 1fr;min-height:0;min-width:0}
-#tools{display:flex;gap:4px;justify-content:flex-end;padding:24px 24px 12px}
+#note{grid-column:5;background:var(--panel);border:1px solid var(--line);border-radius:4px;display:grid;grid-template-rows:auto auto 1fr;min-height:0;min-width:0}
+#head{padding:24px 24px 0;min-width:0}
+#head h2{font-size:20px;line-height:27px;font-weight:600;margin:5px 0 0;color:var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tools{display:flex;flex-wrap:wrap;gap:5px 4px;padding:8px 24px 12px}
+#head:empty{padding-top:16px}
+#tools .cue{background:var(--cue)}
 #tools button{font-size:11px;padding:5px 8px}
 #tools .gap{width:8px}
 #read{margin:0 6px 23px 24px;padding-right:12px;position:relative}
@@ -90,11 +103,11 @@ mark{background:var(--mark);color:inherit}
 .li>span:first-child{flex:0 0 24px}.li>span:last-child{min-width:0}
 .body a{color:var(--accent);text-decoration:none}
 .body a:hover{text-decoration:underline}
-#read.one .block{border:0;padding:0 6px 24px;background:none}
+#read.one .block{border:0;padding:6px 6px 24px 0;background:none}
 #read.one .strip{display:none}
-.one .cat{font-size:11px;font-weight:600;color:var(--soft);text-transform:uppercase}
-.one h3{font-size:27px;line-height:1.3;font-weight:600;color:var(--head);margin:14px 0 14px;overflow-wrap:anywhere}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:24px}
+#head .cat{font-size:11px;font-weight:600;color:var(--soft);text-transform:uppercase}
+#head h3,.col h3{font-size:27px;line-height:1.3;font-weight:600;color:var(--head);margin:8px 0 11px;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .chips button{font-size:11px;padding:3px 8px;background:var(--hover);border-color:transparent}
 .chips button:hover{background:var(--on)}
 .chips .d{font-size:11px;line-height:24px;color:#969696;margin-left:auto;display:flex;gap:12px}.chips .d button{padding:0;font-size:15px;background:none}
@@ -103,8 +116,8 @@ mark{background:var(--mark);color:inherit}
 .col+.col{border-left:1px solid var(--rule);padding-left:22px}
 .col h3{font-size:20px;margin:6px 0 14px}
 .col .d{font-size:11px;color:#969696}
-#read.write{overflow:hidden;display:grid;grid-template-rows:auto 1fr;gap:14px;padding-right:0}
-#meta{display:grid;grid-template-columns:150px 1fr;gap:12px;padding-right:18px}
+#read.write{overflow:hidden;display:grid;grid-template-rows:1fr;padding-right:0}
+#meta{display:grid;grid-template-columns:150px 1fr;gap:12px}
 #meta select{width:auto}
 #ekw{min-width:0;height:34px;padding:0 10px;background:var(--input);border:1px solid var(--btnline);border-radius:2px}
 #ekw:focus{border-color:var(--accent)}
@@ -154,8 +167,9 @@ mark{background:var(--mark);color:inherit}
     <div id="list"></div>
   </section>
   <div id="split"></div>
-  <section id="note"><div id="tools"></div><div id="read"></div></section>
+  <section id="note"><div id="head"></div><div id="tools"></div><div id="read"></div></section>
 </main>
+<div id="menu" role="menu" hidden></div>
 </div>
 <div id="cover" hidden><div id="keys"><b>Shortcuts</b><dl>
   <dt>Up / Down · E / D</dt><dd>Previous / next note</dd>
